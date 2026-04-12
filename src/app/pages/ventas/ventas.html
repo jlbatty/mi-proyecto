@@ -1,0 +1,651 @@
+<!-- Toast Alert -->
+@if (showAlert()) {
+  <div class="toast" [class.toast--success]="alertType() === 'success'" [class.toast--error]="alertType() === 'error'">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      @if (alertType() === 'success') {
+        <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
+        <polyline points="22 4 12 14.01 9 11.01"/>
+      } @else {
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="15" y1="9" x2="9" y2="15"/>
+        <line x1="9" y1="9" x2="15" y2="15"/>
+      }
+    </svg>
+    {{ alertMessage() }}
+  </div>
+}
+
+<!-- Page Header -->
+<div class="page-header">
+  <div>
+    <h2 class="page-title">Ventas</h2>
+    <p class="page-subtitle">Registro completo de transacciones</p>
+  </div>
+  <div class="page-actions">
+    <button class="btn-test" (click)="crearVentaPrueba()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+      </svg>
+      Venta de prueba
+    </button>
+    <button class="btn-primary" (click)="openNewModal()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      Nueva Venta
+    </button>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="filters-bar">
+  <div class="search-input">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8"/>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    <input type="text" placeholder="Buscar por cliente, cedula, paquete o ID..." (input)="onSearch($event)" [value]="searchTerm()">
+  </div>
+
+  <select class="filter-select" (change)="onCategoryChange($event)">
+    <option value="todas">Todas las categorias</option>
+    <option value="Nutraceuticos">Nutraceuticos</option>
+    <option value="Fisioterapia">Fisioterapia</option>
+    <option value="Nutricion">Nutricion</option>
+    <option value="Sueroterapia">Sueroterapia</option>
+  </select>
+
+  <select class="filter-select" (change)="onStatusChange($event)">
+    <option value="todos">Todos los estados</option>
+    <option value="completada">Completada</option>
+    <option value="pendiente">Pendiente</option>
+  </select>
+
+  <select class="filter-select filter-select--wide" (change)="onQuincenaChange($event)" [value]="quincenaSeleccionada()">
+    <option value="todas">Todas las fechas</option>
+    @for (q of quincenas; track q.id) {
+      <option [value]="q.id">{{ q.label }}</option>
+    }
+  </select>
+
+  <div class="filter-summary">
+    <span class="filter-count">{{ filteredSales().length }} ventas</span>
+    <span class="filter-total">Total: ${{ totalFiltered().toLocaleString('es-ES') }}</span>
+  </div>
+</div>
+
+<!-- Filtros adicionales de fecha -->
+<div class="filters-extra">
+  <span class="filters-extra__label">Filtro adicional:</span>
+  <input type="date" class="filter-select filter-select--sm" [value]="fechaDesde()" (change)="fechaDesde.set($any($event.target).value)">
+  <span class="filters-extra__sep">—</span>
+  <input type="date" class="filter-select filter-select--sm" [value]="fechaHasta()" (change)="fechaHasta.set($any($event.target).value)">
+</div>
+
+<!-- Sales Table -->
+<div class="table-card">
+  <div class="table-scroll">
+    <table class="sales-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Cliente</th>
+          <th>Cedula</th>
+          <th>Paquete</th>
+          <th>Metodo</th>
+          <th>Total</th>
+          <th>Abono</th>
+          <th>Pendiente</th>
+          <th>Meses</th>
+          <th>Fecha</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (sale of filteredSales(); track sale.id; let i = $index) {
+          <tr [style.animation-delay.ms]="i * 40">
+            <td class="sales-table__id" [title]="sale.id">{{ sale.id.slice(0, 2) }}...</td>
+            <td class="sales-table__client">
+              <span class="client-name">{{ sale.nombreCompleto }}</span>
+              <span class="client-contact">{{ sale.celular }}</span>
+              @if (sale.correo) {
+                <span class="client-contact">{{ sale.correo }}</span>
+              }
+            </td>
+            <td class="sales-table__cedula">{{ sale.cedula }}</td>
+            <td>
+              <span class="paquete-name">{{ sale.paquete }}</span>
+              <span class="category-badge" [class]="getCategoryClass(sale.categoria)">{{ sale.categoria }}</span>
+            </td>
+            <td>
+              <span class="metodo-badge" [class]="getMetodoClass(sale.metodoPago)">{{ sale.metodoPago }}</span>
+            </td>
+            <td class="sales-table__amount">${{ sale.monto.toLocaleString('es-ES') }}</td>
+            <td class="sales-table__amount sales-table__abono">${{ sale.abono.toLocaleString('es-ES') }}</td>
+            <td class="sales-table__amount" [class.has-pending]="sale.pendiente > 0">
+              @if (sale.pendiente > 0) {
+                <span class="pending-amount">${{ sale.pendiente.toLocaleString('es-ES') }}</span>
+                <span class="pending-date">Pago: {{ sale.fechaCompromiso }}</span>
+              } @else {
+                <span class="paid-full">Pagado</span>
+              }
+            </td>
+            <td class="sales-table__meses">{{ sale.duracionMeses || '—' }}</td>
+            <td class="sales-table__date">{{ sale.fecha }}</td>
+            <td>
+              <span class="status-badge" [class]="getStatusClass(sale.estado)">
+                {{ sale.estado }}
+              </span>
+            </td>
+            <td class="sales-table__actions">
+              <button class="btn-action btn-action--view" title="Ver detalle" (click)="viewVenta(sale)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+              <button class="btn-action btn-action--edit" title="Editar" (click)="openEditModal(sale)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+                  <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                </svg>
+              </button>
+              <button class="btn-action btn-action--delete" title="Eliminar" (click)="confirmDelete(sale)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"/>
+                  <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="12" class="empty-state">
+              <p>No se encontraron ventas con los filtros seleccionados</p>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Nueva/Editar Venta -->
+@if (showModal()) {
+  <div class="modal-overlay">
+    <div class="modal">
+      <div class="modal__header">
+        <h3>{{ editingVenta() ? 'Editar Venta' : 'Nueva Venta' }}</h3>
+        <button class="btn-icon" (click)="closeModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal__body">
+        <!-- Datos del cliente -->
+        <div class="form-section">
+          <h4 class="form-section__title">Datos del cliente</h4>
+
+          <div class="form-group">
+            <label>Nombre completo <span class="required">*</span></label>
+            <input type="text" [value]="formNombre()" (input)="formNombre.set($any($event.target).value)" placeholder="Nombre y apellido">
+          </div>
+
+          <div class="form-row form-row--3">
+            <div class="form-group">
+              <label>Cedula <span class="required">*</span></label>
+              <input type="text" [value]="formCedula()" (input)="formCedula.set($any($event.target).value)" placeholder="Ej: 12345678">
+            </div>
+            <div class="form-group">
+              <label>Celular <span class="required">*</span></label>
+              <input type="text" [value]="formCelular()" (input)="formCelular.set($any($event.target).value)" placeholder="Ej: 0412-1234567">
+            </div>
+            <div class="form-group">
+              <label>Correo</label>
+              <input type="email" [value]="formCorreo()" (input)="formCorreo.set($any($event.target).value)" placeholder="Opcional">
+            </div>
+          </div>
+        </div>
+
+        <!-- Paquete y pago -->
+        <div class="form-section">
+          <h4 class="form-section__title">Paquete y pago</h4>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Paquete <span class="required">*</span></label>
+              <select [value]="formPaqueteId()" (change)="onPaqueteChange($event)">
+                <option value="">Seleccionar paquete...</option>
+                @for (paq of paquetesDisponibles(); track paq.id) {
+                  <option [value]="paq.id" [selected]="paq.id === formPaqueteId()">{{ paq.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Valor del paquete <span class="required">*</span></label>
+              <div class="input-bs">
+                <span class="input-bs__prefix">$</span>
+                <input type="number" [value]="formValor()" (input)="onValorChange($event)" [min]="0" placeholder="0">
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row form-row--3">
+            <div class="form-group">
+              <label>Fecha de la venta <span class="required">*</span></label>
+              <input type="date" [value]="formFechaVenta()" (input)="formFechaVenta.set($any($event.target).value)">
+            </div>
+            <div class="form-group">
+              <label>Metodo de pago <span class="required">*</span></label>
+              <select [value]="formMetodoPago()" (change)="formMetodoPago.set($any($event.target).value)">
+                <option value="">Seleccionar...</option>
+                <option value="TC" [selected]="formMetodoPago() === 'TC'">Tarjeta de Credito</option>
+                <option value="TD" [selected]="formMetodoPago() === 'TD'">Tarjeta de Debito</option>
+                <option value="Efectivo" [selected]="formMetodoPago() === 'Efectivo'">Efectivo</option>
+                <option value="Plataformas" [selected]="formMetodoPago() === 'Plataformas'">Plataformas</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Duracion tratamiento <span class="required">*</span></label>
+              <select [value]="formDuracion()" (change)="formDuracion.set(+$any($event.target).value)">
+                <option [value]="0" [selected]="formDuracion() === 0">Seleccionar...</option>
+                <option [value]="3" [selected]="formDuracion() === 3">3 meses</option>
+                <option [value]="4" [selected]="formDuracion() === 4">4 meses</option>
+                <option [value]="6" [selected]="formDuracion() === 6">6 meses</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Resumen de pago -->
+          @if (formValor() > 0) {
+            <div class="payment-summary">
+              <div class="payment-row">
+                <span class="payment-label">Total del paquete</span>
+                <span class="payment-value payment-value--total">${{ formTotal().toLocaleString('es-ES') }}</span>
+              </div>
+
+              @if (!editingVenta()) {
+                <div class="payment-row payment-row--input">
+                  <div class="form-group">
+                    <label>Abono inicial</label>
+                    <div class="input-bs">
+                      <span class="input-bs__prefix">$</span>
+                      <input type="number" [value]="formAbono()" (input)="onAbonoChange($event)" [min]="0" [max]="formTotal()">
+                    </div>
+                  </div>
+                </div>
+              }
+
+              <div class="payment-row">
+                <span class="payment-label">Pendiente por pagar</span>
+                <span class="payment-value" [class.payment-value--pending]="formPendiente() > 0" [class.payment-value--paid]="formPendiente() === 0">
+                  @if (formPendiente() === 0) {
+                    Pagado completamente
+                  } @else {
+                    ${{ formPendiente().toLocaleString('es-ES') }}
+                  }
+                </span>
+              </div>
+
+              @if (formPendiente() > 0) {
+                <div class="payment-row payment-row--input">
+                  <div class="form-group">
+                    <label>Fecha compromiso de pago <span class="required">*</span></label>
+                    <input type="date" [value]="formFechaCompromiso()" (input)="formFechaCompromiso.set($any($event.target).value)">
+                  </div>
+                </div>
+              }
+
+              <!-- Comision -->
+              <div class="payment-row">
+                <div class="comision-row">
+                  <span class="payment-label">Comision (%)</span>
+                  <div class="comision-input">
+                    <input type="number" class="comision-field" [value]="formComisionPorcentaje() * 100" (input)="formComisionPorcentaje.set((+$any($event.target).value) / 100)" [min]="0" [max]="100" step="1">
+                    <span class="comision-pct">%</span>
+                    <button type="button" class="btn-auto-calc" (click)="autoCalcComision()" title="Calcular automaticamente">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px">
+                        <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+                        <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+                      </svg>
+                      Auto
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="payment-row">
+                <span class="payment-label">Valor comisionable</span>
+                <span class="payment-value" style="color: var(--color-primary); font-weight: 700;">
+                  ${{ formBaseComisionable().toLocaleString('es-ES') }}
+                </span>
+              </div>
+              @if (formBaseComisionable() > 0 && formComisionPorcentaje() > 0) {
+                <div class="payment-row">
+                  <span class="payment-label">Comision estimada (total)</span>
+                  <span class="payment-value" style="color: var(--color-success); font-weight: 700;">
+                    ${{ (formBaseComisionable() * formComisionPorcentaje()).toLocaleString('es-ES', { maximumFractionDigits: 0 }) }}
+                  </span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Abonos (solo al editar) -->
+        @if (editingVenta(); as venta) {
+          <div class="form-section">
+            <div class="abonos-header">
+              <h4 class="form-section__title" style="margin-bottom: 0; border: none; padding: 0;">Abonos registrados</h4>
+              @if (currentPendiente() > 0) {
+                <button type="button" class="btn-abono-add" (click)="openAbonoForm()">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px">
+                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                  Agregar Abono
+                </button>
+              }
+            </div>
+
+            @if (showAbonoForm()) {
+              <div class="abono-form">
+                <div class="form-row form-row--3">
+                  <div class="form-group">
+                    <label>Monto <span class="required">*</span></label>
+                    <div class="input-bs">
+                      <span class="input-bs__prefix">$</span>
+                      <input type="number" [value]="abonoMonto()" (input)="onAbonoMontoChange($event)" [min]="0" [max]="currentPendiente()">
+                    </div>
+                    <span class="abono-form__hint">Max: ${{ currentPendiente().toLocaleString('es-ES') }}</span>
+                  </div>
+                  <div class="form-group">
+                    <label>Fecha <span class="required">*</span></label>
+                    <input type="date" [value]="abonoFecha()" (input)="abonoFecha.set($any($event.target).value)">
+                  </div>
+                  <div class="form-group">
+                    <label>Metodo <span class="required">*</span></label>
+                    <select [value]="abonoMetodoPago()" (change)="abonoMetodoPago.set($any($event.target).value)">
+                      <option value="">Seleccionar...</option>
+                      <option value="TC">Tarjeta de Credito</option>
+                      <option value="TD">Tarjeta de Debito</option>
+                      <option value="Efectivo">Efectivo</option>
+                      <option value="Plataformas">Plataformas</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="abono-form__actions">
+                  <button type="button" class="btn-secondary btn-sm" (click)="cancelAbonoForm()">Cancelar</button>
+                  <button type="button" class="btn-primary btn-sm" [class.disabled]="!abonoIsValid() || savingAbono()" (click)="saveAbono()">
+                    {{ savingAbono() ? 'Guardando...' : 'Registrar Abono' }}
+                  </button>
+                </div>
+              </div>
+            }
+
+            @if (loadingAbonos()) {
+              <p class="abonos-loading">Cargando abonos...</p>
+            } @else if (viewingAbonos().length === 0) {
+              <p class="abonos-empty">No hay abonos registrados</p>
+            } @else {
+              <div class="abonos-list">
+                @for (abono of viewingAbonos(); track abono.id) {
+                  <div class="abono-item">
+                    <div class="abono-item__top">
+                      <span class="abono-item__monto">${{ abono.monto.toLocaleString('es-ES') }}</span>
+                      <span class="abono-item__fecha">{{ abono.fecha }}</span>
+                      <span class="metodo-badge" [class]="getMetodoClass(abono.metodoPago)">{{ abono.metodoPago }}</span>
+                    </div>
+                    <div class="abono-item__bottom">
+                      <span class="abono-item__detail">Comisionable: ${{ (abono.valorComisionable || 0).toLocaleString('es-ES') }}</span>
+                      <span class="abono-item__calc">× {{ (abono.comisionPorcentaje * 100) }}%</span>
+                      <span class="abono-item__result">= ${{ abono.comisionValor.toLocaleString('es-ES') }}</span>
+                    </div>
+                    <button type="button" class="btn-action btn-action--delete" title="Eliminar abono" (click)="deleteAbono(abono)">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+                      </svg>
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="modal__footer">
+        <button class="btn-secondary" (click)="closeModal()">Cancelar</button>
+        <button class="btn-primary" [class.disabled]="!formIsValid()" (click)="saveVenta()">
+          {{ editingVenta() ? 'Guardar Cambios' : 'Registrar Venta' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modal Ver Detalle -->
+@if (showViewModal()) {
+  <div class="modal-overlay">
+    <div class="modal">
+      <div class="modal__header">
+        <h3>Detalle de Venta</h3>
+        <button class="btn-icon" (click)="closeViewModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal__body">
+        @if (viewingVenta(); as venta) {
+          <div class="detail-section">
+            <h4 class="form-section__title">Datos del cliente</h4>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <span class="detail-label">Nombre</span>
+                <span class="detail-value">{{ venta.nombreCompleto }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Cedula</span>
+                <span class="detail-value">{{ venta.cedula }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Celular</span>
+                <span class="detail-value">{{ venta.celular }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Correo</span>
+                <span class="detail-value">{{ venta.correo || 'No registrado' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <h4 class="form-section__title">Paquete y pago</h4>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <span class="detail-label">Paquete</span>
+                <span class="detail-value">{{ venta.paquete }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Categoria</span>
+                <span class="category-badge" [class]="getCategoryClass(venta.categoria)">{{ venta.categoria }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Metodo de pago</span>
+                <span class="metodo-badge" [class]="getMetodoClass(venta.metodoPago)">{{ venta.metodoPago }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Fecha de venta</span>
+                <span class="detail-value">{{ venta.fecha }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <h4 class="form-section__title">Resumen financiero</h4>
+            <div class="payment-summary">
+              <div class="payment-row">
+                <span class="payment-label">Total</span>
+                <span class="payment-value payment-value--total">${{ venta.monto.toLocaleString('es-ES') }}</span>
+              </div>
+              <div class="payment-row">
+                <span class="payment-label">Abono</span>
+                <span class="payment-value" style="color: var(--color-success)">${{ venta.abono.toLocaleString('es-ES') }}</span>
+              </div>
+              <div class="payment-row">
+                <span class="payment-label">Pendiente</span>
+                <span class="payment-value" [class.payment-value--pending]="venta.pendiente > 0" [class.payment-value--paid]="venta.pendiente === 0">
+                  @if (venta.pendiente === 0) {
+                    Pagado completamente
+                  } @else {
+                    ${{ venta.pendiente.toLocaleString('es-ES') }}
+                  }
+                </span>
+              </div>
+              @if (venta.pendiente > 0 && venta.fechaCompromiso) {
+                <div class="payment-row">
+                  <span class="payment-label">Fecha compromiso</span>
+                  <span class="payment-value">{{ venta.fechaCompromiso }}</span>
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <div class="detail-grid">
+              <div class="detail-item">
+                <span class="detail-label">Estado</span>
+                <span class="status-badge" [class]="getStatusClass(venta.estado)">{{ venta.estado }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Comision</span>
+                <span class="detail-value" style="color: var(--color-primary); font-weight: 700;">
+                  {{ (venta.comisionPorcentaje || 0) * 100 }}%
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Abonos -->
+          <div class="detail-section">
+            <div class="abonos-header">
+              <h4 class="form-section__title" style="margin-bottom: 0; border: none; padding: 0;">Historial de Abonos</h4>
+              @if (venta.pendiente > 0) {
+                <button class="btn-abono-add" (click)="openAbonoForm()">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px">
+                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                  Agregar Abono
+                </button>
+              }
+            </div>
+
+            @if (showAbonoForm()) {
+              <div class="abono-form">
+                <div class="form-row form-row--3">
+                  <div class="form-group">
+                    <label>Monto <span class="required">*</span></label>
+                    <div class="input-bs">
+                      <span class="input-bs__prefix">$</span>
+                      <input type="number" [value]="abonoMonto()" (input)="onAbonoMontoChange($event)" [min]="0" [max]="currentPendiente()">
+                    </div>
+                    <span class="abono-form__hint">Max: ${{ currentPendiente().toLocaleString('es-ES') }}</span>
+                  </div>
+                  <div class="form-group">
+                    <label>Fecha <span class="required">*</span></label>
+                    <input type="date" [value]="abonoFecha()" (input)="abonoFecha.set($any($event.target).value)">
+                  </div>
+                  <div class="form-group">
+                    <label>Metodo <span class="required">*</span></label>
+                    <select [value]="abonoMetodoPago()" (change)="abonoMetodoPago.set($any($event.target).value)">
+                      <option value="">Seleccionar...</option>
+                      <option value="TC">Tarjeta de Credito</option>
+                      <option value="TD">Tarjeta de Debito</option>
+                      <option value="Efectivo">Efectivo</option>
+                      <option value="Plataformas">Plataformas</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="abono-form__actions">
+                  <button class="btn-secondary btn-sm" (click)="cancelAbonoForm()">Cancelar</button>
+                  <button class="btn-primary btn-sm" [class.disabled]="!abonoIsValid() || savingAbono()" (click)="saveAbono()">
+                    {{ savingAbono() ? 'Guardando...' : 'Registrar Abono' }}
+                  </button>
+                </div>
+              </div>
+            }
+
+            @if (loadingAbonos()) {
+              <p class="abonos-loading">Cargando abonos...</p>
+            } @else if (viewingAbonos().length === 0) {
+              <p class="abonos-empty">No hay abonos registrados</p>
+            } @else {
+              <div class="abonos-list">
+                @for (abono of viewingAbonos(); track abono.id) {
+                  <div class="abono-item">
+                    <div class="abono-item__top">
+                      <span class="abono-item__monto">${{ abono.monto.toLocaleString('es-ES') }}</span>
+                      <span class="abono-item__fecha">{{ abono.fecha }}</span>
+                      <span class="metodo-badge" [class]="getMetodoClass(abono.metodoPago)">{{ abono.metodoPago }}</span>
+                    </div>
+                    <div class="abono-item__bottom">
+                      <span class="abono-item__detail">Comisionable: ${{ (abono.valorComisionable || 0).toLocaleString('es-ES') }}</span>
+                      <span class="abono-item__calc">× {{ (abono.comisionPorcentaje * 100) }}%</span>
+                      <span class="abono-item__result">= ${{ abono.comisionValor.toLocaleString('es-ES') }}</span>
+                    </div>
+                    <button class="btn-action btn-action--delete" title="Eliminar abono" (click)="deleteAbono(abono)">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+                      </svg>
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+      <div class="modal__footer">
+        <button class="btn-secondary" (click)="closeViewModal()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modal Confirmar Eliminacion -->
+@if (showConfirmDelete()) {
+  <div class="modal-overlay">
+    <div class="modal modal--sm">
+      <div class="modal__header">
+        <h3>Confirmar eliminacion</h3>
+        <button class="btn-icon" (click)="cancelDelete()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal__body">
+        @if (deletingVenta(); as venta) {
+          <p class="confirm-text">
+            Esta seguro que desea eliminar la venta de
+            <strong>{{ venta.nombreCompleto }}</strong> por
+            <strong>${{ venta.monto.toLocaleString('es-ES') }}</strong>?
+          </p>
+          <p class="confirm-warning">Esta accion no se puede deshacer.</p>
+        }
+      </div>
+      <div class="modal__footer">
+        <button class="btn-secondary" (click)="cancelDelete()">Cancelar</button>
+        <button class="btn-danger" (click)="deleteVenta()">Eliminar</button>
+      </div>
+    </div>
+  </div>
+}

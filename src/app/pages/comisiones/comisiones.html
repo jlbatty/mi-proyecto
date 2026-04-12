@@ -1,0 +1,460 @@
+<!-- Toast Alert -->
+@if (showAlert()) {
+  <div class="toast" [class.toast--success]="alertType() === 'success'" [class.toast--error]="alertType() === 'error'">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      @if (alertType() === 'success') {
+        <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
+        <polyline points="22 4 12 14.01 9 11.01"/>
+      } @else {
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="15" y1="9" x2="9" y2="15"/>
+        <line x1="9" y1="9" x2="15" y2="15"/>
+      }
+    </svg>
+    {{ alertMessage() }}
+  </div>
+}
+
+<!-- Page Header -->
+<div class="page-header">
+  <div>
+    <h2 class="page-title">Comisiones</h2>
+    <p class="page-subtitle">Liquidacion de comisiones por abonos recibidos</p>
+  </div>
+  <span class="contrato-badge" [class.contrato-badge--basico]="tipoComision() === 'con_basico'">
+    {{ tipoComision() === 'con_basico' ? 'Con basico' : 'Sin basico' }}
+  </span>
+</div>
+
+<!-- Tabs -->
+<div class="view-tabs">
+  <button class="view-tab" [class.view-tab--active]="modoVista() === 'quincena'" (click)="setModo('quincena')">Quincena</button>
+  <button class="view-tab" [class.view-tab--active]="modoVista() === 'calendario'" (click)="setModo('calendario')">Calendario</button>
+</div>
+
+<!-- ======================== MODO QUINCENA ======================== -->
+@if (modoVista() === 'quincena') {
+
+<!-- Filters -->
+<div class="filters-bar">
+  <div class="filter-group filter-group--wide">
+    <label>Periodo</label>
+    <select class="filter-select" (change)="onQuincenaChange($event)" [value]="quincenaSeleccionada()">
+      @for (q of quincenas; track q.id) {
+        <option [value]="q.id">{{ q.label }}</option>
+      }
+    </select>
+  </div>
+  <div class="filter-summary">
+    <span class="filter-count">{{ cantidadAbonos() }} abonos</span>
+  </div>
+</div>
+
+<!-- Filtros adicionales de fecha -->
+<div class="filters-extra">
+  <span class="filters-extra__label">Filtro adicional:</span>
+  <input type="date" class="filter-select filter-select--sm" [value]="fechaDesde()" (change)="fechaDesde.set($any($event.target).value)">
+  <span class="filters-extra__sep">—</span>
+  <input type="date" class="filter-select filter-select--sm" [value]="fechaHasta()" (change)="fechaHasta.set($any($event.target).value)">
+</div>
+
+<!-- Summary Cards -->
+<div class="summary-grid">
+  <div class="summary-card">
+    <span class="summary-card__label">Ingreso (Abonos)</span>
+    <span class="summary-card__value">${{ totalIngresos().toLocaleString('es-ES') }}</span>
+    <span class="summary-card__detail">{{ cantidadAbonos() }} abonos recibidos</span>
+  </div>
+  <div class="summary-card summary-card--accent">
+    <span class="summary-card__label">Total Comisiones</span>
+    <span class="summary-card__value">${{ totalComisiones().toLocaleString('es-ES') }}</span>
+  </div>
+  <div class="summary-card summary-card--bono-val">
+    <span class="summary-card__label">Bono {{ bonoTipoLabel() }}</span>
+    <span class="summary-card__value">${{ bonoEfectivo().toLocaleString('es-ES') }}</span>
+    @if (!aplicaBono() && bonoGanado() > 0) {
+      <span class="summary-card__detail summary-card__detail--warn">El bono se paga en la 2da quincena</span>
+    } @else if (!aplicaBono()) {
+      <span class="summary-card__detail">No aplica en este periodo</span>
+    }
+    @if (tipoComision() === 'con_basico' && aplicaBono()) {
+      <span class="summary-card__detail">Calculado sobre ingresos del mes completo</span>
+    }
+  </div>
+  <div class="summary-card summary-card--primary">
+    <span class="summary-card__label">Pago Total</span>
+    <span class="summary-card__value">${{ totalPagoConBono().toLocaleString('es-ES') }}</span>
+    <span class="summary-card__detail">
+      @if (tipoComision() === 'con_basico') {
+        Basico: ${{ basicoProporcional().toLocaleString('es-ES') }}
+        + Comision: ${{ totalComisiones().toLocaleString('es-ES') }}
+        @if (bonoEfectivo() > 0) { + Bono: ${{ bonoEfectivo().toLocaleString('es-ES') }} }
+      } @else {
+        Comision: ${{ totalComisiones().toLocaleString('es-ES') }}
+        @if (bonoEfectivo() > 0) { + Bono: ${{ bonoEfectivo().toLocaleString('es-ES') }} }
+      }
+    </span>
+  </div>
+</div>
+
+<!-- Bono Progress Banner -->
+<div class="bono-banner">
+  @if (bonoSiguienteMeta(); as sig) {
+    <div class="bono-banner__info">
+      <span class="bono-banner__label">Siguiente bono: <strong>${{ sig.bono.toLocaleString('es-ES') }}</strong></span>
+      <span class="bono-banner__falta">Te faltan <strong>${{ sig.falta.toLocaleString('es-ES') }}</strong> para alcanzar la meta de ${{ sig.meta.toLocaleString('es-ES') }}</span>
+    </div>
+    <div class="bono-banner__bar">
+      <div class="bono-banner__fill" [style.width.%]="bonoProgreso()"></div>
+    </div>
+    <span class="bono-banner__pct">{{ bonoProgreso() }}%</span>
+  } @else {
+    <div class="bono-banner__info">
+      <span class="bono-banner__label">Todas las metas alcanzadas</span>
+      <span class="bono-banner__falta">Bono maximo obtenido: <strong>${{ bonoGanado().toLocaleString('es-ES') }}</strong></span>
+    </div>
+    <div class="bono-banner__bar">
+      <div class="bono-banner__fill bono-banner__fill--full" style="width: 100%"></div>
+    </div>
+    <span class="bono-banner__pct">100%</span>
+  }
+</div>
+
+<!-- Abonos agrupados por venta -->
+@if (abonosFiltrados().length === 0) {
+  <div class="empty-hint"><p>No hay abonos registrados para este periodo</p></div>
+} @else {
+  @for (grupo of abonosAgrupados(); track grupo.venta.id) {
+    <div class="venta-group">
+      <div class="venta-group__header">
+        <div class="venta-group__info">
+          <span class="venta-group__name">{{ grupo.venta.nombre }}</span>
+          <span class="venta-group__paquete">{{ grupo.venta.paquete }}</span>
+          <span class="category-badge" [class]="getCategoryClass(grupo.venta.categoria)">{{ grupo.venta.categoria }}</span>
+        </div>
+        <div class="venta-group__numbers">
+          <div class="venta-group__num">
+            <span class="venta-group__num-label">Paquete</span>
+            <span class="venta-group__num-value">${{ grupo.venta.monto.toLocaleString('es-ES') }}</span>
+          </div>
+          <div class="venta-group__num">
+            <span class="venta-group__num-label">Pagado</span>
+            <span class="venta-group__num-value venta-group__num-value--bold">${{ calcTotalPagado(grupo).toLocaleString('es-ES') }}</span>
+          </div>
+          @if (esVentaPlataformas(grupo)) {
+            <div class="venta-group__num venta-group__num--deduccion">
+              <span class="venta-group__num-label">10% plataf.</span>
+              <span class="venta-group__num-value">-${{ calcDescuentoPlataformas(grupo).toLocaleString('es-ES') }}</span>
+            </div>
+          }
+          @if (calcGastosLegales(grupo) > 0) {
+            <div class="venta-group__num venta-group__num--deduccion">
+              <span class="venta-group__num-label">Gastos legales</span>
+              <span class="venta-group__num-value">-${{ calcGastosLegales(grupo).toLocaleString('es-ES') }}</span>
+            </div>
+          }
+          <div class="venta-group__num venta-group__num--base">
+            <span class="venta-group__num-label">Base</span>
+            <span class="venta-group__num-value">${{ calcBaseComisionable(grupo).toLocaleString('es-ES') }}</span>
+          </div>
+          <div class="venta-group__num venta-group__num--comision">
+            <span class="venta-group__num-label">Comision {{ formatPct(grupo.abonos[0]?.comisionPorcentaje || 0) }}</span>
+            <span class="venta-group__num-value">${{ calcComisionEstimada(grupo).toLocaleString('es-ES') }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="com-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Metodo</th>
+                <th class="text-right">Abono</th>
+                <th class="text-center">%</th>
+                <th class="text-right">Comision</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of grupo.abonos; track a.id; let i = $index) {
+                <tr [style.animation-delay.ms]="i * 30">
+                  <td class="col-date">{{ a.fecha }}</td>
+                  <td><span class="metodo-badge" [class]="getMetodoClass(a.metodoPago)">{{ a.metodoPago }}</span></td>
+                  <td class="text-right col-money col-abono">${{ a.monto.toLocaleString('es-ES') }}</td>
+                  <td class="text-center col-pct">
+                    @if (a.comisionPorcentaje > 0) {
+                      <span class="pct-badge">{{ formatPct(a.comisionPorcentaje) }}</span>
+                    } @else {
+                      <span class="pct-badge pct-badge--zero">0%</span>
+                    }
+                  </td>
+                  <td class="text-right col-money col-comision">${{ a.comisionValor.toLocaleString('es-ES') }}</td>
+                  <td class="col-actions">
+                    <button class="btn-action btn-action--delete" title="Eliminar abono" (click)="deleteAbono(a)">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+                      </svg>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+
+  <div class="totals-bar">
+    <span class="totals-bar__label">Totales</span>
+    <span class="totals-bar__item">Abonos: <strong>${{ totalIngresos().toLocaleString('es-ES') }}</strong></span>
+    <span class="totals-bar__item totals-bar__item--primary">Comisiones: <strong>${{ totalComisiones().toLocaleString('es-ES') }}</strong></span>
+  </div>
+}
+
+<!-- Reference Tables -->
+<div class="ref-tables">
+  <div class="ref-table ref-table--active">
+    <h4>Bonos {{ bonoTipoLabel() }}</h4>
+    <table>
+      <thead><tr><th>Meta</th><th>Bono</th><th></th></tr></thead>
+      <tbody>
+        @for (b of bonosTabla(); track b.meta) {
+          <tr [class.bono-alcanzado]="ingresoParaBono() >= b.meta" [class.bono-siguiente]="bonoSiguienteMeta()?.meta === b.meta">
+            <td>${{ b.meta.toLocaleString('es-ES') }}</td>
+            <td class="bono-valor">${{ b.bono.toLocaleString('es-ES') }}</td>
+            <td class="bono-status">
+              @if (ingresoParaBono() >= b.meta) {
+                <span class="bono-check">&#10003;</span>
+              } @else if (bonoSiguienteMeta()?.meta === b.meta) {
+                <span class="bono-next">&#9654;</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+} <!-- fin modo quincena -->
+
+<!-- ======================== MODO CALENDARIO ======================== -->
+@if (modoVista() === 'calendario') {
+
+<div class="filters-bar">
+  <div class="filter-group">
+    <label>Desde</label>
+    <input type="date" class="filter-select" [value]="fechaCalDesde()" (change)="fechaCalDesde.set($any($event.target).value)">
+  </div>
+  <div class="filter-group">
+    <label>Hasta</label>
+    <input type="date" class="filter-select" [value]="fechaCalHasta()" (change)="fechaCalHasta.set($any($event.target).value)">
+  </div>
+  <div class="filter-summary">
+    <span class="filter-count">{{ calTotalAbonos() }} abonos</span>
+  </div>
+</div>
+
+@if (fechaCalDesde() && fechaCalHasta()) {
+
+<!-- Summary Cards Calendario -->
+<div class="summary-grid">
+  <div class="summary-card">
+    <span class="summary-card__label">Ingreso (Abonos)</span>
+    <span class="summary-card__value">${{ calTotalMonto().toLocaleString('es-ES') }}</span>
+    <span class="summary-card__detail">{{ calTotalAbonos() }} abonos</span>
+  </div>
+  <div class="summary-card summary-card--accent">
+    <span class="summary-card__label">Total Comisiones</span>
+    <span class="summary-card__value">${{ calTotalComisiones().toLocaleString('es-ES') }}</span>
+  </div>
+  <div class="summary-card summary-card--bono-val">
+    <span class="summary-card__label">Bono {{ bonoTipoLabel() }}</span>
+    <span class="summary-card__value">${{ calBonoEfectivo().toLocaleString('es-ES') }}</span>
+    @if (!calAplicaBono() && calBonoGanado() > 0) {
+      <span class="summary-card__detail summary-card__detail--warn">El bono se paga en la 2da quincena (dia 16+)</span>
+    } @else if (!calAplicaBono()) {
+      <span class="summary-card__detail">No aplica en 1ra quincena</span>
+    }
+  </div>
+  <div class="summary-card summary-card--primary">
+    <span class="summary-card__label">Pago Total ({{ calDiasSeleccionados() }} dias)</span>
+    <span class="summary-card__value">${{ (calTotalComisiones() + calBonoEfectivo() + calBasicoProporcional()).toLocaleString('es-ES') }}</span>
+    <span class="summary-card__detail">
+      @if (tipoComision() === 'con_basico') {
+        Basico: ${{ calBasicoProporcional().toLocaleString('es-ES') }} ({{ calDiasSeleccionados() }} dias)
+        + Comision: ${{ calTotalComisiones().toLocaleString('es-ES') }}
+        @if (calBonoEfectivo() > 0) { + Bono: ${{ calBonoEfectivo().toLocaleString('es-ES') }} }
+      } @else {
+        Comision: ${{ calTotalComisiones().toLocaleString('es-ES') }}
+        @if (calBonoEfectivo() > 0) { + Bono: ${{ calBonoEfectivo().toLocaleString('es-ES') }} }
+      }
+    </span>
+  </div>
+</div>
+
+<!-- Bono Progress Banner Calendario -->
+<div class="bono-banner">
+  @if (calBonoSiguienteMeta(); as sig) {
+    <div class="bono-banner__info">
+      <span class="bono-banner__label">Siguiente bono: <strong>${{ sig.bono.toLocaleString('es-ES') }}</strong></span>
+      <span class="bono-banner__falta">Te faltan <strong>${{ sig.falta.toLocaleString('es-ES') }}</strong> para alcanzar la meta de ${{ sig.meta.toLocaleString('es-ES') }}</span>
+    </div>
+    <div class="bono-banner__bar">
+      <div class="bono-banner__fill" [style.width.%]="calBonoProgreso()"></div>
+    </div>
+    <span class="bono-banner__pct">{{ calBonoProgreso() }}%</span>
+  } @else if (calBonoGanado() > 0) {
+    <div class="bono-banner__info">
+      <span class="bono-banner__label">Todas las metas alcanzadas</span>
+      <span class="bono-banner__falta">Bono maximo obtenido: <strong>${{ calBonoGanado().toLocaleString('es-ES') }}</strong></span>
+    </div>
+    <div class="bono-banner__bar">
+      <div class="bono-banner__fill bono-banner__fill--full" style="width: 100%"></div>
+    </div>
+    <span class="bono-banner__pct">100%</span>
+  }
+</div>
+
+<!-- Desglose -->
+<div class="ref-tables">
+  @if (calPorCategoria().length > 0) {
+    <div class="ref-table ref-table--active">
+      <h4>Por Categoria</h4>
+      <table>
+        <thead><tr><th>Categoria</th><th>Abonos</th><th>Monto</th></tr></thead>
+        <tbody>
+          @for (c of calPorCategoria(); track c.categoria) {
+            <tr>
+              <td><span class="category-badge" [class]="getCategoryClass(c.categoria)">{{ c.categoria }}</span></td>
+              <td>{{ c.cantidad }}</td>
+              <td>${{ c.monto.toLocaleString('es-ES') }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (calPorMetodo().length > 0) {
+    <div class="ref-table ref-table--active">
+      <h4>Por Metodo de Pago</h4>
+      <table>
+        <thead><tr><th>Metodo</th><th>Abonos</th><th>Monto</th></tr></thead>
+        <tbody>
+          @for (m of calPorMetodo(); track m.metodo) {
+            <tr>
+              <td><span class="metodo-badge" [class]="getMetodoClass(m.metodo)">{{ m.metodo }}</span></td>
+              <td>{{ m.cantidad }}</td>
+              <td>${{ m.monto.toLocaleString('es-ES') }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+<!-- Abonos agrupados por venta (calendario) -->
+@if (abonosCalendario().length === 0) {
+  <div class="empty-hint"><p>No hay abonos en este rango de fechas</p></div>
+} @else {
+  @for (grupo of abonosCalAgrupados(); track grupo.venta.id) {
+    <div class="venta-group">
+      <div class="venta-group__header">
+        <div class="venta-group__info">
+          <span class="venta-group__name">{{ grupo.venta.nombre }}</span>
+          <span class="venta-group__paquete">{{ grupo.venta.paquete }}</span>
+          <span class="category-badge" [class]="getCategoryClass(grupo.venta.categoria)">{{ grupo.venta.categoria }}</span>
+        </div>
+        <div class="venta-group__numbers">
+          <div class="venta-group__num">
+            <span class="venta-group__num-label">Paquete</span>
+            <span class="venta-group__num-value">${{ grupo.venta.monto.toLocaleString('es-ES') }}</span>
+          </div>
+          <div class="venta-group__num">
+            <span class="venta-group__num-label">Pagado</span>
+            <span class="venta-group__num-value venta-group__num-value--bold">${{ calcTotalPagado(grupo).toLocaleString('es-ES') }}</span>
+          </div>
+          @if (esVentaPlataformas(grupo)) {
+            <div class="venta-group__num venta-group__num--deduccion">
+              <span class="venta-group__num-label">10% plataf.</span>
+              <span class="venta-group__num-value">-${{ calcDescuentoPlataformas(grupo).toLocaleString('es-ES') }}</span>
+            </div>
+          }
+          @if (calcGastosLegales(grupo) > 0) {
+            <div class="venta-group__num venta-group__num--deduccion">
+              <span class="venta-group__num-label">Gastos legales</span>
+              <span class="venta-group__num-value">-${{ calcGastosLegales(grupo).toLocaleString('es-ES') }}</span>
+            </div>
+          }
+          <div class="venta-group__num venta-group__num--base">
+            <span class="venta-group__num-label">Base</span>
+            <span class="venta-group__num-value">${{ calcBaseComisionable(grupo).toLocaleString('es-ES') }}</span>
+          </div>
+          <div class="venta-group__num venta-group__num--comision">
+            <span class="venta-group__num-label">Comision {{ formatPct(grupo.abonos[0]?.comisionPorcentaje || 0) }}</span>
+            <span class="venta-group__num-value">${{ calcComisionEstimada(grupo).toLocaleString('es-ES') }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="com-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Metodo</th>
+                <th class="text-right">Abono</th>
+                <th class="text-center">%</th>
+                <th class="text-right">Comision</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of grupo.abonos; track a.id; let i = $index) {
+                <tr [style.animation-delay.ms]="i * 30">
+                  <td class="col-date">{{ a.fecha }}</td>
+                  <td><span class="metodo-badge" [class]="getMetodoClass(a.metodoPago)">{{ a.metodoPago }}</span></td>
+                  <td class="text-right col-money col-abono">${{ a.monto.toLocaleString('es-ES') }}</td>
+                  <td class="text-center col-pct">
+                    @if (a.comisionPorcentaje > 0) {
+                      <span class="pct-badge">{{ formatPct(a.comisionPorcentaje) }}</span>
+                    } @else {
+                      <span class="pct-badge pct-badge--zero">0%</span>
+                    }
+                  </td>
+                  <td class="text-right col-money col-comision">${{ a.comisionValor.toLocaleString('es-ES') }}</td>
+                  <td class="col-actions">
+                    <button class="btn-action btn-action--delete" title="Eliminar abono" (click)="deleteAbono(a)">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+                      </svg>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+
+  <div class="totals-bar">
+    <span class="totals-bar__label">Totales</span>
+    <span class="totals-bar__item">Abonos: <strong>${{ calTotalMonto().toLocaleString('es-ES') }}</strong></span>
+    <span class="totals-bar__item totals-bar__item--primary">Comisiones: <strong>${{ calTotalComisiones().toLocaleString('es-ES') }}</strong></span>
+  </div>
+}
+
+} @else {
+  <div class="empty-hint">
+    <p>Selecciona un rango de fechas para consultar abonos</p>
+  </div>
+}
+
+} <!-- fin modo calendario -->
