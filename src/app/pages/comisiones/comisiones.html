@@ -61,9 +61,9 @@
 <!-- Summary Cards -->
 <div class="summary-grid">
   <div class="summary-card">
-    <span class="summary-card__label">Ingreso (Abonos)</span>
-    <span class="summary-card__value">${{ totalIngresos().toLocaleString('es-ES') }}</span>
-    <span class="summary-card__detail">{{ cantidadAbonos() }} abonos recibidos</span>
+    <span class="summary-card__label">Ingreso neto del mes</span>
+    <span class="summary-card__value">${{ ingresoParaBono().toLocaleString('es-ES') }}</span>
+    <span class="summary-card__detail">Despues de descuentos por metodo de pago</span>
   </div>
   <div class="summary-card summary-card--accent">
     <span class="summary-card__label">Total Comisiones</span>
@@ -141,16 +141,16 @@
             <span class="venta-group__num-label">Pagado</span>
             <span class="venta-group__num-value venta-group__num-value--bold">${{ calcTotalPagado(grupo).toLocaleString('es-ES') }}</span>
           </div>
-          @if (esVentaPlataformas(grupo)) {
+          @if (calcDescuentoAddi(grupo) > 0) {
             <div class="venta-group__num venta-group__num--deduccion">
-              <span class="venta-group__num-label">10% plataf.</span>
-              <span class="venta-group__num-value">-${{ calcDescuentoPlataformas(grupo).toLocaleString('es-ES') }}</span>
+              <span class="venta-group__num-label">Descuento Addi 30%</span>
+              <span class="venta-group__num-value">-${{ calcDescuentoAddi(grupo).toLocaleString('es-ES') }}</span>
             </div>
           }
-          @if (calcGastosLegales(grupo) > 0) {
+          @if (calcDescuento10(grupo) > 0) {
             <div class="venta-group__num venta-group__num--deduccion">
-              <span class="venta-group__num-label">Gastos legales</span>
-              <span class="venta-group__num-value">-${{ calcGastosLegales(grupo).toLocaleString('es-ES') }}</span>
+              <span class="venta-group__num-label">Descuento 10%</span>
+              <span class="venta-group__num-value">-${{ calcDescuento10(grupo).toLocaleString('es-ES') }}</span>
             </div>
           }
           <div class="venta-group__num venta-group__num--base">
@@ -209,13 +209,27 @@
 
   <div class="totals-bar">
     <span class="totals-bar__label">Totales</span>
-    <span class="totals-bar__item">Abonos: <strong>${{ totalIngresos().toLocaleString('es-ES') }}</strong></span>
+    <span class="totals-bar__item">Ingreso neto del mes: <strong>${{ ingresoParaBono().toLocaleString('es-ES') }}</strong></span>
     <span class="totals-bar__item totals-bar__item--primary">Comisiones: <strong>${{ totalComisiones().toLocaleString('es-ES') }}</strong></span>
   </div>
 }
 
 <!-- Reference Tables -->
 <div class="ref-tables">
+  <div class="ref-table ref-table--active">
+    <h4>Comisiones por Base Comisionable</h4>
+    <table>
+      <thead><tr><th>Rango (Base)</th><th>%</th></tr></thead>
+      <tbody>
+        @for (c of comisionesTabla(); track c.min) {
+          <tr>
+            <td>{{ formatRange(c.min, c.max) }}</td>
+            <td class="bono-valor">{{ formatPct(c.rate) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
   <div class="ref-table ref-table--active">
     <h4>Bonos {{ bonoTipoLabel() }}</h4>
     <table>
@@ -263,9 +277,9 @@
 <!-- Summary Cards Calendario -->
 <div class="summary-grid">
   <div class="summary-card">
-    <span class="summary-card__label">Ingreso (Abonos)</span>
-    <span class="summary-card__value">${{ calTotalMonto().toLocaleString('es-ES') }}</span>
-    <span class="summary-card__detail">{{ calTotalAbonos() }} abonos</span>
+    <span class="summary-card__label">Ingreso neto del mes</span>
+    <span class="summary-card__value">${{ calIngresoParaBono().toLocaleString('es-ES') }}</span>
+    <span class="summary-card__detail">Despues de descuentos por metodo de pago</span>
   </div>
   <div class="summary-card summary-card--accent">
     <span class="summary-card__label">Total Comisiones</span>
@@ -378,16 +392,16 @@
             <span class="venta-group__num-label">Pagado</span>
             <span class="venta-group__num-value venta-group__num-value--bold">${{ calcTotalPagado(grupo).toLocaleString('es-ES') }}</span>
           </div>
-          @if (esVentaPlataformas(grupo)) {
+          @if (calcDescuentoAddi(grupo) > 0) {
             <div class="venta-group__num venta-group__num--deduccion">
-              <span class="venta-group__num-label">10% plataf.</span>
-              <span class="venta-group__num-value">-${{ calcDescuentoPlataformas(grupo).toLocaleString('es-ES') }}</span>
+              <span class="venta-group__num-label">Descuento Addi 30%</span>
+              <span class="venta-group__num-value">-${{ calcDescuentoAddi(grupo).toLocaleString('es-ES') }}</span>
             </div>
           }
-          @if (calcGastosLegales(grupo) > 0) {
+          @if (calcDescuento10(grupo) > 0) {
             <div class="venta-group__num venta-group__num--deduccion">
-              <span class="venta-group__num-label">Gastos legales</span>
-              <span class="venta-group__num-value">-${{ calcGastosLegales(grupo).toLocaleString('es-ES') }}</span>
+              <span class="venta-group__num-label">Descuento 10%</span>
+              <span class="venta-group__num-value">-${{ calcDescuento10(grupo).toLocaleString('es-ES') }}</span>
             </div>
           }
           <div class="venta-group__num venta-group__num--base">
@@ -446,7 +460,7 @@
 
   <div class="totals-bar">
     <span class="totals-bar__label">Totales</span>
-    <span class="totals-bar__item">Abonos: <strong>${{ calTotalMonto().toLocaleString('es-ES') }}</strong></span>
+    <span class="totals-bar__item">Ingreso neto del mes: <strong>${{ calIngresoParaBono().toLocaleString('es-ES') }}</strong></span>
     <span class="totals-bar__item totals-bar__item--primary">Comisiones: <strong>${{ calTotalComisiones().toLocaleString('es-ES') }}</strong></span>
   </div>
 }

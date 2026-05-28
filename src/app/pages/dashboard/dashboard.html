@@ -1,0 +1,150 @@
+<!-- Page Header -->
+<div class="page-header">
+  <div>
+    <h2 class="page-title">Dashboard</h2>
+    <p class="page-subtitle">Resumen general de ventas y rendimiento</p>
+  </div>
+  <div class="page-actions">
+    <select class="period-select" [value]="periodoSeleccionado()" (change)="onPeriodoChange($event)">
+      <option value="semana">Ultima semana</option>
+      <option value="mes">Este mes</option>
+      <option value="trimestre">Ultimo trimestre</option>
+      <option value="ano">Este ano</option>
+    </select>
+  </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="stats-grid">
+  @for (stat of stats(); track stat.label; let i = $index) {
+    <app-stat-card
+      [label]="stat.label"
+      [value]="stat.value"
+      [prefix]="stat.prefix"
+      [subtitle]="stat.subtitle"
+      [trend]="stat.trend"
+      [progress]="stat.progress"
+      [color]="stat.color"
+      [style.animation-delay.ms]="i * 80"
+    />
+  }
+</div>
+
+<!-- Charts Row -->
+<div class="charts-row">
+  <!-- Sales Trend -->
+  <div class="chart-card chart-card--wide">
+    <div class="chart-card__header">
+      <h3 class="chart-card__title">Tendencia de Ventas</h3>
+      <span class="chart-card__subtitle">Comparativa mensual</span>
+    </div>
+    <div class="chart-card__body">
+      <canvas #salesChart></canvas>
+    </div>
+  </div>
+
+  <!-- Metodos de Pago -->
+  <div class="chart-card">
+    <div class="chart-card__header">
+      <h3 class="chart-card__title">Metodos de Pago</h3>
+      <span class="chart-card__subtitle">Distribucion de ventas</span>
+    </div>
+    <div class="chart-card__body chart-card__body--table">
+      <div class="metodo-list">
+        @for (m of ventasPorMetodo(); track m.metodo) {
+          <div class="metodo-list__item">
+            <div class="metodo-list__info">
+              <span class="metodo-badge" [class]="getMetodoClass(m.metodo)">{{ m.metodo }}</span>
+              <span class="metodo-list__count">{{ m.cantidad }} ventas</span>
+            </div>
+            <div class="metodo-list__bar-wrap">
+              <div class="metodo-list__bar" [class]="getMetodoClass(m.metodo) + '-bg'" [style.width.%]="ventasPorMetodo().length ? (m.cantidad / ventasPorMetodo()[0].cantidad * 100) : 0"></div>
+            </div>
+          </div>
+        } @empty {
+          <p class="empty-state">Sin datos</p>
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Volumen de Ventas -->
+<div class="charts-row">
+  <div class="chart-card chart-card--full">
+    <div class="chart-card__header">
+      <h3 class="chart-card__title">Volumen de Ventas</h3>
+      <span class="chart-card__subtitle">Montos mas vendidos (de mayor a menor frecuencia)</span>
+    </div>
+    <div class="chart-card__body chart-card__body--table">
+      <table class="top-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Monto de Venta</th>
+            <th>Cantidad</th>
+            <th>Total Generado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (v of ventasPorVolumen(); track v.monto; let i = $index) {
+            <tr [style.animation-delay.ms]="i * 40">
+              <td class="top-table__rank-cell"><span class="top-table__rank">{{ i + 1 }}</span></td>
+              <td class="top-table__amount">${{ v.monto.toLocaleString('es-ES') }}</td>
+              <td class="top-table__num">{{ v.cantidad }} ventas</td>
+              <td class="top-table__num top-table__amount">${{ (v.monto * v.cantidad).toLocaleString('es-ES') }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="empty-state"><p>Sin datos</p></td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Sales -->
+<div class="recent-sales">
+  <div class="chart-card">
+    <div class="chart-card__header">
+      <h3 class="chart-card__title">Ventas Recientes</h3>
+      <a class="chart-card__link" routerLink="/ventas">Ver todas &rarr;</a>
+    </div>
+    <div class="chart-card__body chart-card__body--table">
+      <table class="sales-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Cliente</th>
+            <th>Paquete</th>
+            <th>Categoria</th>
+            <th>Monto</th>
+            <th>Fecha</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (sale of recentSales(); track sale.id; let i = $index) {
+            <tr [style.animation-delay.ms]="i * 50">
+              <td class="sales-table__id" [title]="sale.id">{{ sale.id.slice(0, 2) }}...</td>
+              <td>{{ sale.cliente }}</td>
+              <td>{{ sale.paquete }}</td>
+              <td>
+                <span class="category-badge" [class]="getCategoryClass(sale.categoria)">
+                  {{ sale.categoria }}
+                </span>
+              </td>
+              <td class="sales-table__amount">${{ sale.monto.toLocaleString('es-ES') }}</td>
+              <td class="sales-table__date">{{ sale.fecha }}</td>
+              <td>
+                <span class="status-badge" [class]="getStatusClass(sale.estado)">
+                  {{ sale.estado }}
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

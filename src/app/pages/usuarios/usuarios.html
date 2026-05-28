@@ -1,0 +1,91 @@
+<!-- Toast -->
+@if (showAlert()) {
+  <div class="toast" [class.toast--success]="alertType() === 'success'" [class.toast--error]="alertType() === 'error'">
+    {{ alertMessage() }}
+  </div>
+}
+
+<div class="page-header">
+  <div>
+    <h2 class="page-title">Usuarios</h2>
+    <p class="page-subtitle">Administracion de usuarios del sistema</p>
+  </div>
+</div>
+
+<div class="table-card">
+  <div class="table-scroll">
+  <table class="users-table">
+    <thead>
+      <tr>
+        <th>Nombre</th>
+        <th>Usuario</th>
+        <th>Perfil</th>
+        <th>Contrato</th>
+        <th>Estado</th>
+        @if (isAdmin()) {
+          <th>Acciones</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (u of usuarios(); track u.id; let i = $index) {
+        <tr [style.animation-delay.ms]="i * 40">
+          <td class="user-name">{{ u.nombre }} {{ u.apellido }}</td>
+          <td class="user-login">{{ u.usuario }}</td>
+          <td><span class="perfil-badge" [class]="getPerfilClass(u.perfil)">{{ u.perfil }}</span></td>
+          <td>
+            @if (isAdmin()) {
+              <select class="contrato-select" [value]="u.tipoContrato || 'sin_basico'" (change)="onContratoChange(u, $event)">
+                <option value="con_basico">Con basico</option>
+                <option value="sin_basico">Sin basico</option>
+              </select>
+            } @else {
+              <span class="contrato-badge" [class]="getContratoClass(u.tipoContrato)">{{ u.tipoContrato === 'con_basico' ? 'Con basico' : 'Sin basico' }}</span>
+            }
+          </td>
+          <td><span class="status-dot" [class.active]="u.isActive"></span> {{ u.isActive ? 'Activo' : 'Inactivo' }}</td>
+          @if (isAdmin()) {
+            <td>
+              <button class="btn-reset" (click)="askResetPassword(u)" title="Resetear contrasena">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0110 0v4"/>
+                </svg>
+                Resetear
+              </button>
+            </td>
+          }
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="6" class="empty-state"><p>No hay usuarios registrados</p></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<!-- Confirm Reset -->
+@if (showConfirmReset()) {
+  <div class="modal-overlay">
+    <div class="modal modal--sm">
+      <div class="modal__header">
+        <h3>Resetear contrasena</h3>
+      </div>
+      <div class="modal__body">
+        @if (resettingUser(); as user) {
+          <p class="confirm-text">
+            Esta seguro que desea resetear la contrasena de
+            <strong>{{ user.nombre }} {{ user.apellido }}</strong> ({{ user.usuario }})?
+          </p>
+          <p class="confirm-sub">La nueva contrasena sera: <strong>123456abc</strong></p>
+        }
+      </div>
+      <div class="modal__footer">
+        <button class="btn-secondary" (click)="cancelReset()">Cancelar</button>
+        <button class="btn-primary" (click)="confirmReset()">Si, resetear</button>
+      </div>
+    </div>
+  </div>
+}

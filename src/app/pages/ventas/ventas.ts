@@ -8,8 +8,6 @@ interface Venta {
   cedula: string;
   celular: string;
   correo: string;
-  paquete: string;
-  paqueteId?: string;
   categoria: string;
   monto: number;
   metodoPago: string;
@@ -35,27 +33,17 @@ interface Abono {
   createdAt: any;
 }
 
-const DESCUENTO_FIJO = 200000;
-
 const TABLA_CON_BASICO = [
-  { min: 1200000, max: 2300000, rate: 0.07 },
-  { min: 2300000, max: 3000000, rate: 0.10 },
-  { min: 3001000, max: 4000000, rate: 0.12 },
-  { min: 4001000, max: Infinity, rate: 0.15 },
+  { min: 0, max: 2700000, rate: 0.12 },
+  { min: 2700001, max: 3800000, rate: 0.15 },
+  { min: 3800001, max: Infinity, rate: 0.18 },
 ];
 
 const TABLA_SIN_BASICO = [
-  { min: 1400000, max: 1900000, rate: 0.09 },
-  { min: 1901000, max: 2700000, rate: 0.14 },
-  { min: 2701000, max: 3850000, rate: 0.16 },
-  { min: 3851000, max: Infinity, rate: 0.20 },
+  { min: 0, max: 2700000, rate: 0.15 },
+  { min: 2700001, max: 3800000, rate: 0.18 },
+  { min: 3800001, max: Infinity, rate: 0.20 },
 ];
-
-interface Paquete {
-  id: string;
-  nombre: string;
-  categoria: string;
-}
 
 @Component({
   selector: 'app-ventas',
@@ -98,14 +86,12 @@ export class Ventas implements OnInit {
   // Edit state
   editingVenta = signal<Venta | null>(null);
 
-  paquetesDisponibles = signal<Paquete[]>([]);
-
   // Form state
   formNombre = signal('');
   formCedula = signal('');
   formCelular = signal('');
   formCorreo = signal('');
-  formPaqueteId = signal('');
+  formCategoria = signal('');
   formValor = signal(0);
   formMetodoPago = signal('');
   formAbono = signal(0);
@@ -114,10 +100,6 @@ export class Ventas implements OnInit {
   formFechaCompromiso = signal('');
   formComisionPorcentaje = signal(0);
   formBaseComisionable = signal(0);
-
-  formPaqueteSeleccionado = computed(() =>
-    this.paquetesDisponibles().find(p => p.id === this.formPaqueteId()) ?? null
-  );
 
   formTotal = computed(() => this.formValor());
 
@@ -131,7 +113,7 @@ export class Ventas implements OnInit {
     const nombre = this.formNombre().trim();
     const cedula = this.formCedula().trim();
     const celular = this.formCelular().trim();
-    const paquete = this.formPaqueteId();
+    const categoria = this.formCategoria();
     const valor = this.formValor();
     const metodo = this.formMetodoPago();
     const abono = this.formAbono();
@@ -139,7 +121,7 @@ export class Ventas implements OnInit {
     const fechaCompromiso = this.formFechaCompromiso();
     const duracion = this.formDuracion();
     const fechaVenta = this.formFechaVenta();
-    if (!nombre || !cedula || !celular || !paquete || !metodo || !fechaVenta || !duracion || valor <= 0 || abono < 0) return false;
+    if (!nombre || !cedula || !celular || !categoria || !metodo || !fechaVenta || !duracion || valor <= 0 || abono < 0) return false;
     if (pendiente > 0 && !fechaCompromiso) return false;
     return true;
   });
@@ -174,7 +156,6 @@ export class Ventas implements OnInit {
       sales = sales.filter(s =>
         s.nombreCompleto.toLowerCase().includes(search) ||
         s.cedula.includes(search) ||
-        s.paquete.toLowerCase().includes(search) ||
         s.id.toLowerCase().includes(search)
       );
     }
@@ -193,7 +174,6 @@ export class Ventas implements OnInit {
 
   ngOnInit() {
     this.loadVentas();
-    this.loadPaquetes();
   }
 
   private loadVentas() {
@@ -204,18 +184,6 @@ export class Ventas implements OnInit {
         this.loading.set(false);
       },
       error: () => this.loading.set(false)
-    });
-  }
-
-  private loadPaquetes() {
-    this.api.getPaquetes({}).subscribe(paquetes => {
-      this.paquetesDisponibles.set(
-        paquetes.filter((p: any) => p.activo).map((p: any) => ({
-          id: p.id,
-          nombre: p.nombre,
-          categoria: p.categoria,
-        }))
-      );
     });
   }
 
@@ -375,6 +343,8 @@ export class Ventas implements OnInit {
         if (this.editingVenta()) {
           this.editingVenta.set(fresh);
           this.formAbono.set(fresh.abono);
+          this.formComisionPorcentaje.set(fresh.comisionPorcentaje || 0);
+          this.formBaseComisionable.set(fresh.baseComisionable || 0);
         }
         if (this.viewingVenta()) {
           this.viewingVenta.set(fresh);
@@ -387,28 +357,18 @@ export class Ventas implements OnInit {
     if (monto <= 0) return 0;
     const tipo = this.tipoComision();
     const tabla = tipo === 'con_basico' ? TABLA_CON_BASICO : TABLA_SIN_BASICO;
-    // El % se determina por el valor PAGADO acumulado
     for (const rango of tabla) {
       if (monto >= rango.min && monto <= rango.max) {
         return rango.rate;
       }
     }
-    // De $0 a antes del primer rango de la tabla: 5%
-    if (monto < tabla[0].min) return 0.05;
     return 0;
   }
 
   calcularBaseComisionable(monto: number, metodoPago: string): number {
-    let base = monto;
-    // 1. Restar 10% del total si la venta es por Plataformas
-    if (metodoPago === 'Plataformas') {
-      base = base - Math.round(monto * 0.10);
-    }
-    // 2. Restar $200k (gastos legales) si supera $500k
-    if (monto > 500000) {
-      base = base - 200000;
-    }
-    return Math.max(0, base);
+    // Addi: 30% (unico descuento). Cualquier otro metodo: 10%.
+    const pct = metodoPago === 'Addi' ? 0.30 : 0.10;
+    return Math.max(0, monto - Math.round(monto * pct));
   }
 
   // ── Editar ──
@@ -418,7 +378,7 @@ export class Ventas implements OnInit {
     this.formCedula.set(venta.cedula || '');
     this.formCelular.set(venta.celular || '');
     this.formCorreo.set(venta.correo || '');
-    this.formPaqueteId.set(venta.paqueteId || '');
+    this.formCategoria.set(venta.categoria || '');
     this.formValor.set(venta.monto || 0);
     this.formMetodoPago.set(venta.metodoPago || '');
     this.formAbono.set(venta.abono || 0);
@@ -433,11 +393,21 @@ export class Ventas implements OnInit {
   }
 
   autoCalcComision() {
-    // Comisión basada en el valor pagado (abono acumulado), no en el valor del paquete
-    const abono = this.formAbono();
-    const metodo = this.formMetodoPago();
-    this.formComisionPorcentaje.set(this.calcularComisionPorcentaje(abono));
-    this.formBaseComisionable.set(this.calcularBaseComisionable(abono, metodo));
+    // Si estamos editando y hay abonos reales, sumar el valor comisionable de cada uno
+    // (descuento segun el metodo de pago de cada abono)
+    const abonos = this.viewingAbonos();
+    let base: number;
+    if (this.editingVenta() && abonos.length > 0) {
+      base = abonos.reduce((s, a) => {
+        const pct = a.metodoPago === 'Addi' ? 0.30 : 0.10;
+        return s + Math.max(0, a.monto - Math.round(a.monto * pct));
+      }, 0);
+    } else {
+      // Estimacion para una nueva venta: solo el abono inicial con el metodo del form
+      base = this.calcularBaseComisionable(this.formAbono(), this.formMetodoPago());
+    }
+    this.formBaseComisionable.set(base);
+    this.formComisionPorcentaje.set(this.calcularComisionPorcentaje(base));
   }
 
   // ── Eliminar ──
@@ -471,23 +441,16 @@ export class Ventas implements OnInit {
     this.showAbonoForm.set(false);
   }
 
-  onPaqueteChange(event: Event) {
-    const id = (event.target as HTMLSelectElement).value;
-    this.formPaqueteId.set(id);
-  }
-
   onValorChange(event: Event) {
-    const val = Number((event.target as HTMLInputElement).value) || 0;
+    const raw = (event.target as HTMLInputElement).value.replace(/\D/g, '');
+    const val = raw ? parseInt(raw, 10) : 0;
     this.formValor.set(Math.max(0, val));
-    if (this.formAbono() > val) {
-      this.formAbono.set(val);
-    }
   }
 
   onAbonoChange(event: Event) {
-    const val = Number((event.target as HTMLInputElement).value) || 0;
-    const max = this.formTotal();
-    this.formAbono.set(Math.min(Math.max(0, val), max));
+    const raw = (event.target as HTMLInputElement).value.replace(/\D/g, '');
+    const val = raw ? parseInt(raw, 10) : 0;
+    this.formAbono.set(Math.max(0, val));
   }
 
   // Alertas
@@ -512,10 +475,10 @@ export class Ventas implements OnInit {
   saveVenta() {
     if (!this.formIsValid()) return;
 
-    const paq = this.formPaqueteSeleccionado()!;
     const abono = this.formAbono();
     const pendiente = this.formPendiente();
     const editing = this.editingVenta();
+    const categoria = this.formCategoria();
 
     if (editing) {
       const data = {
@@ -523,9 +486,7 @@ export class Ventas implements OnInit {
         cedula: this.formCedula().trim(),
         celular: this.formCelular().trim(),
         correo: this.formCorreo().trim(),
-        paqueteId: paq.id,
-        paquete: paq.nombre,
-        categoria: paq.categoria,
+        categoria,
         monto: this.formValor(),
         metodoPago: this.formMetodoPago(),
         abono,
@@ -544,18 +505,14 @@ export class Ventas implements OnInit {
         error: () => this.showErrorAlert('Error al actualizar la venta')
       });
     } else {
-      // Comisión basada en el valor pagado (abono), no en el valor total del paquete
-      const abonoPagado = this.formAbono();
-      const comisionPorcentaje = this.calcularComisionPorcentaje(abonoPagado);
-      const baseComisionable = this.calcularBaseComisionable(abonoPagado, this.formMetodoPago());
+      const baseComisionable = this.calcularBaseComisionable(abono, this.formMetodoPago());
+      const comisionPorcentaje = this.calcularComisionPorcentaje(baseComisionable);
       const data = {
         nombreCompleto: this.formNombre().trim(),
         cedula: this.formCedula().trim(),
         celular: this.formCelular().trim(),
         correo: this.formCorreo().trim(),
-        paqueteId: paq.id,
-        paquete: paq.nombre,
-        categoria: paq.categoria,
+        categoria,
         monto: this.formValor(),
         metodoPago: this.formMetodoPago(),
         abono,
@@ -581,7 +538,7 @@ export class Ventas implements OnInit {
     this.formCedula.set('');
     this.formCelular.set('');
     this.formCorreo.set('');
-    this.formPaqueteId.set('');
+    this.formCategoria.set('');
     this.formValor.set(0);
     this.formMetodoPago.set('');
     this.formAbono.set(0);
@@ -603,17 +560,12 @@ export class Ventas implements OnInit {
       { nombre: 'Laura Torres', correo: 'laura.torres@email.com' },
       { nombre: 'Jorge Diaz', correo: 'jorge.diaz@email.com' },
     ];
-    const metodos = ['Efectivo', 'TC', 'TD', 'Plataformas'];
-    const paquetes = this.paquetesDisponibles();
+    const metodos = ['Efectivo', 'TC', 'TD', 'Plataformas', 'Addi'];
+    const categorias = ['Nutraceuticos', 'Nutricion', 'Detox Ionico'];
 
-    if (!paquetes.length) {
-      this.showErrorAlert('No hay paquetes disponibles. Cree uno primero.');
-      return;
-    }
-
-    const paq = paquetes[Math.floor(Math.random() * paquetes.length)];
     const cliente = clientes[Math.floor(Math.random() * clientes.length)];
     const metodo = metodos[Math.floor(Math.random() * metodos.length)];
+    const categoria = categorias[Math.floor(Math.random() * categorias.length)];
     const cedula = String(10000000 + Math.floor(Math.random() * 90000000));
     const celular = '3' + String(100000000 + Math.floor(Math.random() * 900000000));
 
@@ -622,15 +574,12 @@ export class Ventas implements OnInit {
     const valoresVenta = [1500000, 2000000, 2500000, 3000000, 3500000, 4000000, 5000000];
     const valorTotal = valoresVenta[Math.floor(Math.random() * valoresVenta.length)];
 
-    // Abono parcial: entre 30% y 80% del valor total
     const porcentajeAbono = 0.3 + Math.random() * 0.5;
     const abono = Math.round((valorTotal * porcentajeAbono) / 10000) * 10000;
 
-    // Comisión basada en el abono (valor pagado), no en el total
-    const comisionPorcentaje = this.calcularComisionPorcentaje(abono);
     const baseComisionable = this.calcularBaseComisionable(abono, metodo);
+    const comisionPorcentaje = this.calcularComisionPorcentaje(baseComisionable);
 
-    // Fecha compromiso: 15-30 días después
     const fechaHoy = new Date();
     const fechaCompromiso = new Date(fechaHoy);
     fechaCompromiso.setDate(fechaCompromiso.getDate() + 15 + Math.floor(Math.random() * 16));
@@ -640,9 +589,7 @@ export class Ventas implements OnInit {
       cedula,
       celular,
       correo: cliente.correo,
-      paqueteId: paq.id,
-      paquete: paq.nombre,
-      categoria: paq.categoria,
+      categoria,
       monto: valorTotal,
       metodoPago: metodo,
       abono,
@@ -656,7 +603,7 @@ export class Ventas implements OnInit {
     this.api.createVenta(data).subscribe({
       next: () => {
         this.loadVentas();
-        this.showSuccessAlert(`Venta de prueba: ${cliente.nombre} — ${paq.nombre} ($${valorTotal.toLocaleString('es-ES')}, abono $${abono.toLocaleString('es-ES')})`);
+        this.showSuccessAlert(`Venta de prueba: ${cliente.nombre} — ${categoria} ($${valorTotal.toLocaleString('es-ES')}, abono $${abono.toLocaleString('es-ES')})`);
       },
       error: () => this.showErrorAlert('Error al crear venta de prueba')
     });
@@ -665,9 +612,8 @@ export class Ventas implements OnInit {
   getCategoryClass(cat: string): string {
     const map: Record<string, string> = {
       'Nutraceuticos': 'cat-nutra',
-      'Fisioterapia': 'cat-fisio',
       'Nutricion': 'cat-nutri',
-      'Sueroterapia': 'cat-suero'
+      'Detox Ionico': 'cat-detox'
     };
     return map[cat] || '';
   }
@@ -681,7 +627,8 @@ export class Ventas implements OnInit {
       'TC': 'metodo-tc',
       'TD': 'metodo-td',
       'Efectivo': 'metodo-efectivo',
-      'Plataformas': 'metodo-plataformas'
+      'Plataformas': 'metodo-plataformas',
+      'Addi': 'metodo-addi'
     };
     return map[metodo] || '';
   }

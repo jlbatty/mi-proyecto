@@ -32,7 +32,7 @@
   align-self: center;
 
   &--basico {
-    background: rgba(45, 80, 22, 0.1);
+    background: rgba(212, 165, 116, 0.1);
     color: var(--color-primary);
   }
 }
@@ -246,7 +246,7 @@
   }
 
   &--primary {
-    border-color: rgba(45, 80, 22, 0.2);
+    border-color: rgba(212, 165, 116, 0.2);
     background: linear-gradient(135deg, var(--color-primary-subtle) 0%, #dcecd4 100%);
 
     .summary-card__value {
@@ -383,7 +383,7 @@
   border-radius: 20px;
   font-size: 0.72rem;
   font-weight: 700;
-  background: rgba(45, 80, 22, 0.1);
+  background: rgba(212, 165, 116, 0.1);
   color: var(--color-primary);
 
   &--zero {
@@ -408,24 +408,27 @@
   font-weight: 600;
 }
 
-.cat-nutra { background: rgba(45, 80, 22, 0.1); color: var(--color-nutraceuticos); }
-.cat-fisio { background: rgba(27, 107, 138, 0.1); color: var(--color-fisioterapia); }
-.cat-nutri { background: rgba(196, 150, 60, 0.1); color: var(--color-nutricion); }
-.cat-suero { background: rgba(139, 77, 122, 0.1); color: var(--color-sueroterapia); }
+.cat-nutra { color: var(--color-nutraceuticos); background: rgba(142, 63, 40, 0.06); border: 1px solid currentColor; }
+.cat-nutri { color: var(--color-nutricion); background: rgba(217, 184, 176, 0.08); border: 1px solid currentColor; }
+.cat-detox { color: var(--color-detox); background: rgba(59, 105, 112, 0.08); border: 1px solid currentColor; }
+.cat-fisio { color: var(--color-fisioterapia); background: rgba(45, 85, 99, 0.08); border: 1px solid currentColor; }
+.cat-suero { color: var(--color-sueroterapia); background: rgba(217, 184, 176, 0.08); border: 1px solid currentColor; }
 
 .metodo-badge {
   display: inline-block;
   padding: 3px 10px;
   border-radius: 20px;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
+  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
 .metodo-tc { background: rgba(59, 130, 246, 0.1); color: #2563eb; }
 .metodo-td { background: rgba(16, 185, 129, 0.1); color: #059669; }
-.metodo-efectivo { background: rgba(245, 158, 11, 0.1); color: #d97706; }
-.metodo-plataformas { background: rgba(139, 92, 246, 0.1); color: #7c3aed; }
+.metodo-efectivo { background: rgba(217, 184, 176, 0.1); color: var(--color-secondary-dark); }
+.metodo-plataformas { background: rgba(217, 184, 176, 0.12); color: var(--color-sueroterapia); }
+.metodo-addi { background: rgba(212, 165, 116, 0.12); color: var(--color-primary-dark); }
 
 .empty-state {
   text-align: center;

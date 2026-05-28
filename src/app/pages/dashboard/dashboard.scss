@@ -1,0 +1,422 @@
+// Page Header
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: var(--space-2xl);
+  animation: fadeInUp 0.4s ease;
+}
+
+.page-title {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--color-text);
+  letter-spacing: -0.02em;
+}
+
+.page-subtitle {
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  margin-top: 4px;
+}
+
+.period-select {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  padding: 8px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s ease;
+
+  &:focus {
+    border-color: var(--color-sage);
+    box-shadow: 0 0 0 3px var(--color-primary-subtle);
+  }
+}
+
+// Stats Grid
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-lg);
+  margin-bottom: var(--space-2xl);
+}
+
+// Chart Cards
+.charts-row {
+  display: grid;
+  grid-template-columns: 1.8fr 1fr;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-lg);
+}
+
+.chart-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  animation: fadeInUp 0.5s ease backwards;
+  transition: box-shadow 0.25s ease;
+
+  &:hover {
+    box-shadow: var(--shadow-md);
+  }
+
+  &--wide {
+    // for grid ordering if needed
+  }
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--color-border-light);
+  }
+
+  &__title {
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  &__subtitle {
+    font-size: 0.78rem;
+    color: var(--color-text-muted);
+  }
+
+  &__link {
+    font-size: 0.82rem;
+    color: var(--color-primary);
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s ease;
+
+    &:hover {
+      color: var(--color-primary-light);
+    }
+  }
+
+  &__body {
+    padding: 1.5rem;
+    height: 280px;
+
+    &--donut {
+      height: 300px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    &--table {
+      height: auto;
+      padding: 0;
+      overflow-x: auto;
+    }
+
+    &--chart-sm {
+      height: 260px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+}
+
+.chart-card--full {
+  grid-column: 1 / -1;
+}
+
+// Tables
+.top-table,
+.sales-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 500px;
+
+  thead {
+    th {
+      padding: 0.85rem 1.5rem;
+      text-align: left;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--color-text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      background: var(--color-surface-warm);
+      border-bottom: 1px solid var(--color-border-light);
+    }
+  }
+
+  tbody {
+    tr {
+      transition: background 0.15s ease;
+      animation: fadeIn 0.4s ease backwards;
+
+      &:hover {
+        background: var(--color-surface-warm);
+      }
+    }
+
+    td {
+      padding: 0.85rem 1.5rem;
+      font-size: 0.875rem;
+      color: var(--color-text-secondary);
+      border-bottom: 1px solid var(--color-border-light);
+    }
+  }
+}
+
+.top-table {
+  &__product {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-weight: 500;
+    color: var(--color-text) !important;
+  }
+
+  &__rank {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--color-primary-subtle);
+    color: var(--color-primary);
+    font-size: 0.72rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  &__num {
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+
+  &__amount {
+    color: var(--color-primary) !important;
+    font-weight: 600 !important;
+  }
+
+  &__rank-cell {
+    width: 40px;
+  }
+}
+
+.sales-table {
+  min-width: 650px;
+
+  &__id {
+    font-family: monospace;
+    font-size: 0.8rem !important;
+    color: var(--color-text-muted) !important;
+  }
+
+  &__amount {
+    font-weight: 600;
+    color: var(--color-text) !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__date {
+    font-size: 0.82rem !important;
+    color: var(--color-text-muted) !important;
+  }
+}
+
+// Category Badges
+.category-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.cat-nutra {
+  background: rgba(212, 165, 116, 0.1);
+  color: var(--color-nutraceuticos);
+}
+
+.cat-fisio {
+  background: rgba(27, 107, 138, 0.1);
+  color: var(--color-fisioterapia);
+}
+
+.cat-nutri {
+  background: rgba(196, 150, 60, 0.1);
+  color: var(--color-nutricion);
+}
+
+.cat-suero {
+  background: rgba(139, 77, 122, 0.1);
+  color: var(--color-sueroterapia);
+}
+
+// Status Badges
+.status-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.status-completed {
+  background: rgba(61, 139, 55, 0.1);
+  color: var(--color-success);
+}
+
+.status-pending {
+  background: rgba(212, 160, 32, 0.1);
+  color: var(--color-warning);
+}
+
+// Metodo de pago list
+.metodo-list {
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  &__item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  &__info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  &__count {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__bar-wrap {
+    height: 8px;
+    background: var(--color-border-light);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  &__bar {
+    height: 100%;
+    border-radius: 8px;
+    transition: width 0.5s ease;
+  }
+}
+
+.metodo-tc-bg { background: #3b82f6; }
+.metodo-td-bg { background: #10b981; }
+.metodo-efectivo-bg { background: #f59e0b; }
+.metodo-plataformas-bg { background: #8b5cf6; }
+
+.metodo-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.metodo-tc { background: rgba(59, 130, 246, 0.1); color: #2563eb; }
+.metodo-td { background: rgba(16, 185, 129, 0.1); color: #059669; }
+.metodo-efectivo { background: rgba(245, 158, 11, 0.1); color: #d97706; }
+.metodo-plataformas { background: rgba(139, 92, 246, 0.1); color: #7c3aed; }
+
+.empty-state {
+  text-align: center;
+  padding: 2rem !important;
+  p { color: var(--color-text-muted); font-size: 0.85rem; }
+}
+
+// Recent Sales
+.recent-sales {
+  margin-bottom: var(--space-lg);
+  animation: fadeInUp 0.6s ease backwards;
+  animation-delay: 0.3s;
+}
+
+// Responsive
+@media (max-width: 1200px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .charts-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-md);
+  }
+
+  .page-header {
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .page-title {
+    font-size: 1.4rem;
+  }
+
+  .chart-card__header {
+    padding: 1rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .chart-card__body {
+    padding: 1rem;
+    height: 220px;
+  }
+
+  .top-table,
+  .sales-table {
+    thead th,
+    tbody td {
+      padding: 0.65rem 0.85rem;
+      font-size: 0.78rem;
+    }
+  }
+
+  .metodo-list {
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-sm);
+  }
+
+  .page-title {
+    font-size: 1.25rem;
+  }
+
+  .chart-card__body {
+    height: 200px;
+  }
+}

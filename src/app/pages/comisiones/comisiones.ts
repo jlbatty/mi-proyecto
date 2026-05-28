@@ -19,25 +19,27 @@ interface Abono {
   ventaMetodoPago?: string;
 }
 
-const BASICO = 1100000;
+const BASICO = 700000;
 
-// Bonos con basico: MENSUALES (sobre ingreso neto del mes completo)
-const BONOS_CON_BASICO = [
-  { meta: 21000000, bono: 600000 },
-  { meta: 27000000, bono: 1000000 },
-  { meta: 32000000, bono: 1500000 },
-  { meta: 42000000, bono: 2100000 },
-  { meta: 52000000, bono: 3000000 },
+// Rangos de comision por base comisionable (referencia informativa)
+const COMISIONES_CON_BASICO = [
+  { min: 0, max: 2700000, rate: 0.12 },
+  { min: 2700001, max: 3800000, rate: 0.15 },
+  { min: 3800001, max: Infinity, rate: 0.18 },
 ];
 
-// Bonos sin basico: QUINCENALES (sobre ingreso neto de la quincena)
-const BONOS_SIN_BASICO = [
-  { meta: 12000000, bono: 200000 },
-  { meta: 15000000, bono: 350000 },
-  { meta: 19000000, bono: 450000 },
-  { meta: 25000000, bono: 750000 },
-  { meta: 35000000, bono: 1200000 },
-  { meta: 50000000, bono: 2000000 },
+const COMISIONES_SIN_BASICO = [
+  { min: 0, max: 2700000, rate: 0.15 },
+  { min: 2700001, max: 3800000, rate: 0.18 },
+  { min: 3800001, max: Infinity, rate: 0.20 },
+];
+
+// Bonos MENSUALES (sobre ingreso neto del mes: Addi -30%, resto -10%).
+// Aplica igual para con_basico y sin_basico.
+const BONOS_MENSUALES = [
+  { meta: 40000000, bono: 1000000 },
+  { meta: 55000000, bono: 1500000 },
+  { meta: 70000000, bono: 2000000 },
 ];
 
 interface Quincena {
@@ -98,11 +100,7 @@ export class Comisiones implements OnInit {
     return Math.round(BASICO / 2);
   });
 
-  aplicaBono = computed(() => {
-    const tipo = this.tipoComision();
-    if (tipo === 'sin_basico') return true;
-    return this.tipoPeriodo() === '2da_quincena';
-  });
+  aplicaBono = computed(() => this.tipoPeriodo() === '2da_quincena');
 
   // Abonos filtrados por la quincena seleccionada
   abonosFiltrados = computed(() => {
@@ -166,42 +164,32 @@ export class Comisiones implements OnInit {
   totalPago = computed(() => this.basicoProporcional() + this.totalComisiones());
   cantidadAbonos = computed(() => this.abonosFiltrados().length);
 
-  // Ingreso para calculo de bonos
+  // Ingreso NETO mensual para bonos: usa valorComisionable (descuento Addi 30% / resto 10% ya aplicado por el back)
   ingresoParaBono = computed(() => {
-    const tipo = this.tipoComision();
-    if (tipo === 'con_basico') {
-      return this.abonosMesCompleto().reduce((s, a) => s + a.monto, 0);
-    }
-    return this.totalIngresos();
+    return this.abonosMesCompleto().reduce((s, a) => s + (a.valorComisionable ?? 0), 0);
   });
 
   bonoGanado = computed(() => {
-    const tipo = this.tipoComision();
     const ingreso = this.ingresoParaBono();
-    const tabla = tipo === 'con_basico' ? BONOS_CON_BASICO : BONOS_SIN_BASICO;
     let bono = 0;
-    for (const nivel of tabla) {
+    for (const nivel of BONOS_MENSUALES) {
       if (ingreso >= nivel.meta) bono = nivel.bono;
     }
     return bono;
   });
 
   bonoMetaActual = computed(() => {
-    const tipo = this.tipoComision();
     const ingreso = this.ingresoParaBono();
-    const tabla = tipo === 'con_basico' ? BONOS_CON_BASICO : BONOS_SIN_BASICO;
     let metaAlcanzada = '';
-    for (const nivel of tabla) {
+    for (const nivel of BONOS_MENSUALES) {
       if (ingreso >= nivel.meta) metaAlcanzada = `$${nivel.meta.toLocaleString('es-ES')}`;
     }
     return metaAlcanzada;
   });
 
   bonoSiguienteMeta = computed(() => {
-    const tipo = this.tipoComision();
     const ingreso = this.ingresoParaBono();
-    const tabla = tipo === 'con_basico' ? BONOS_CON_BASICO : BONOS_SIN_BASICO;
-    for (const nivel of tabla) {
+    for (const nivel of BONOS_MENSUALES) {
       if (ingreso < nivel.meta) {
         return { meta: nivel.meta, bono: nivel.bono, falta: nivel.meta - ingreso };
       }
@@ -209,22 +197,26 @@ export class Comisiones implements OnInit {
     return null;
   });
 
-  bonosTabla = computed(() => {
-    return this.tipoComision() === 'con_basico' ? BONOS_CON_BASICO : BONOS_SIN_BASICO;
+  bonosTabla = computed(() => BONOS_MENSUALES);
+
+  comisionesTabla = computed(() => {
+    return this.tipoComision() === 'con_basico' ? COMISIONES_CON_BASICO : COMISIONES_SIN_BASICO;
   });
 
-  bonoTipoLabel = computed(() => {
-    return this.tipoComision() === 'con_basico' ? 'Mensual' : 'Quincenal';
-  });
+  formatRange(min: number, max: number): string {
+    if (max === Infinity) return `Mas de $${min.toLocaleString('es-ES')}`;
+    if (min === 0) return `Hasta $${max.toLocaleString('es-ES')}`;
+    return `$${min.toLocaleString('es-ES')} - $${max.toLocaleString('es-ES')}`;
+  }
+
+  bonoTipoLabel = computed(() => 'Mensual');
 
   bonoProgreso = computed(() => {
     const sig = this.bonoSiguienteMeta();
     if (!sig) return 100;
-    const tipo = this.tipoComision();
-    const tabla = tipo === 'con_basico' ? BONOS_CON_BASICO : BONOS_SIN_BASICO;
     const ingreso = this.ingresoParaBono();
-    const idx = tabla.findIndex(b => b.meta === sig.meta);
-    const metaAnterior = idx > 0 ? tabla[idx - 1].meta : 0;
+    const idx = BONOS_MENSUALES.findIndex(b => b.meta === sig.meta);
+    const metaAnterior = idx > 0 ? BONOS_MENSUALES[idx - 1].meta : 0;
     const rango = sig.meta - metaAnterior;
     const avance = ingreso - metaAnterior;
     return Math.max(0, Math.min(100, Math.round((avance / rango) * 100)));
@@ -269,8 +261,6 @@ export class Comisiones implements OnInit {
   calTotalComisiones = computed(() => this.abonosCalendario().reduce((s, a) => s + a.comisionValor, 0));
 
   calAplicaBono = computed(() => {
-    const tipo = this.tipoComision();
-    if (tipo === 'sin_basico') return true;
     const hasta = this.fechaCalHasta();
     if (!hasta) return false;
     const dia = parseInt(hasta.split('-')[2], 10);
@@ -293,18 +283,13 @@ export class Comisiones implements OnInit {
   });
 
   calIngresoParaBono = computed(() => {
-    if (this.tipoComision() === 'con_basico') {
-      return this.calAbonosMesCompleto().reduce((s, a) => s + a.monto, 0);
-    }
-    return this.calTotalMonto();
+    return this.calAbonosMesCompleto().reduce((s, a) => s + (a.valorComisionable ?? 0), 0);
   });
 
   calBonoGanado = computed(() => {
-    const tipo = this.tipoComision();
     const ingreso = this.calIngresoParaBono();
-    const tabla = tipo === 'con_basico' ? BONOS_CON_BASICO : BONOS_SIN_BASICO;
     let bono = 0;
-    for (const nivel of tabla) {
+    for (const nivel of BONOS_MENSUALES) {
       if (ingreso >= nivel.meta) bono = nivel.bono;
     }
     return bono;
@@ -315,10 +300,8 @@ export class Comisiones implements OnInit {
   });
 
   calBonoSiguienteMeta = computed(() => {
-    const tipo = this.tipoComision();
     const ingreso = this.calIngresoParaBono();
-    const tabla = tipo === 'con_basico' ? BONOS_CON_BASICO : BONOS_SIN_BASICO;
-    for (const nivel of tabla) {
+    for (const nivel of BONOS_MENSUALES) {
       if (ingreso < nivel.meta) {
         return { meta: nivel.meta, bono: nivel.bono, falta: nivel.meta - ingreso };
       }
@@ -329,11 +312,9 @@ export class Comisiones implements OnInit {
   calBonoProgreso = computed(() => {
     const sig = this.calBonoSiguienteMeta();
     if (!sig) return 100;
-    const tipo = this.tipoComision();
-    const tabla = tipo === 'con_basico' ? BONOS_CON_BASICO : BONOS_SIN_BASICO;
     const ingreso = this.calIngresoParaBono();
-    const idx = tabla.findIndex(b => b.meta === sig.meta);
-    const metaAnterior = idx > 0 ? tabla[idx - 1].meta : 0;
+    const idx = BONOS_MENSUALES.findIndex(b => b.meta === sig.meta);
+    const metaAnterior = idx > 0 ? BONOS_MENSUALES[idx - 1].meta : 0;
     const rango = sig.meta - metaAnterior;
     const avance = ingreso - metaAnterior;
     return Math.max(0, Math.min(100, Math.round((avance / rango) * 100)));
@@ -477,9 +458,8 @@ export class Comisiones implements OnInit {
   getCategoryClass(cat: string): string {
     const map: Record<string, string> = {
       'Nutraceuticos': 'cat-nutra',
-      'Fisioterapia': 'cat-fisio',
       'Nutricion': 'cat-nutri',
-      'Sueroterapia': 'cat-suero'
+      'Detox Ionico': 'cat-detox'
     };
     return map[cat] || '';
   }
@@ -489,7 +469,8 @@ export class Comisiones implements OnInit {
       'TC': 'metodo-tc',
       'TD': 'metodo-td',
       'Efectivo': 'metodo-efectivo',
-      'Plataformas': 'metodo-plataformas'
+      'Plataformas': 'metodo-plataformas',
+      'Addi': 'metodo-addi'
     };
     return map[metodo] || '';
   }
@@ -498,30 +479,25 @@ export class Comisiones implements OnInit {
     return grupo.abonos.reduce((s, a) => s + a.monto, 0);
   }
 
-  esVentaPlataformas(grupo: { abonos: Abono[] }): boolean {
-    // El método de pago de la VENTA determina si aplica el 10%
-    const metodoVenta = grupo.abonos[0]?.ventaMetodoPago;
-    if (metodoVenta) return metodoVenta === 'Plataformas';
-    // Fallback para abonos viejos sin ventaMetodoPago
-    return grupo.abonos.some(a => a.metodoPago === 'Plataformas');
+  // Suma del 30% sobre los abonos pagados con Addi
+  calcDescuentoAddi(grupo: { abonos: Abono[] }): number {
+    return grupo.abonos
+      .filter(a => a.metodoPago === 'Addi')
+      .reduce((s, a) => s + Math.round(a.monto * 0.30), 0);
   }
 
-  calcDescuentoPlataformas(grupo: { abonos: Abono[] }): number {
-    if (!this.esVentaPlataformas(grupo)) return 0;
-    // 10% del total pagado si la venta fue por Plataformas
-    return Math.round(this.calcTotalPagado(grupo) * 0.10);
-  }
-
-  calcGastosLegales(grupo: { abonos: Abono[] }): number {
-    const totalPagado = this.calcTotalPagado(grupo);
-    return totalPagado > 500000 ? 200000 : 0;
+  // Suma del 10% sobre los abonos pagados con cualquier otro metodo
+  calcDescuento10(grupo: { abonos: Abono[] }): number {
+    return grupo.abonos
+      .filter(a => a.metodoPago !== 'Addi')
+      .reduce((s, a) => s + Math.round(a.monto * 0.10), 0);
   }
 
   calcBaseComisionable(grupo: { venta: { monto: number }; abonos: Abono[] }): number {
-    const totalPagado = this.calcTotalPagado(grupo);
-    const descPlataformas = this.calcDescuentoPlataformas(grupo);
-    const gastosLegales = this.calcGastosLegales(grupo);
-    return Math.max(0, totalPagado - descPlataformas - gastosLegales);
+    return grupo.abonos.reduce((s, a) => {
+      const pct = a.metodoPago === 'Addi' ? 0.30 : 0.10;
+      return s + Math.max(0, a.monto - Math.round(a.monto * pct));
+    }, 0);
   }
 
   calcComisionEstimada(grupo: { venta: { monto: number }; abonos: Abono[] }): number {

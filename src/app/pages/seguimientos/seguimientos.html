@@ -1,0 +1,268 @@
+<!-- Toast -->
+@if (showAlert()) {
+  <div class="toast toast--success">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
+      <polyline points="22 4 12 14.01 9 11.01"/>
+    </svg>
+    {{ alertMessage() }}
+  </div>
+}
+
+<!-- Page Header -->
+<div class="page-header">
+  <div>
+    <h2 class="page-title">Seguimientos</h2>
+    <p class="page-subtitle">Control de tratamientos y recordatorios de contacto</p>
+  </div>
+</div>
+
+<!-- Stats cards -->
+<div class="stats-row">
+  <div class="mini-stat">
+    <span class="mini-stat__value mini-stat__value--llamar">{{ statsPorContactar() }}</span>
+    <span class="mini-stat__label">Por llamar</span>
+  </div>
+  <div class="mini-stat">
+    <span class="mini-stat__value mini-stat__value--tratamiento">{{ statsEnTratamiento() }}</span>
+    <span class="mini-stat__label">En tratamiento</span>
+  </div>
+  <div class="mini-stat">
+    <span class="mini-stat__value mini-stat__value--finalizado">{{ statsFinalizados() }}</span>
+    <span class="mini-stat__label">Finalizados</span>
+  </div>
+  <div class="mini-stat">
+    <span class="mini-stat__value">{{ statsTotal() }}</span>
+    <span class="mini-stat__label">Total</span>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="filters-bar">
+  <div class="search-input">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8"/>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    <input type="text" placeholder="Buscar por nombre, cedula o paquete..." (input)="onSearch($event)" [value]="searchTerm()">
+  </div>
+
+  <select class="filter-select" (change)="onEstadoChange($event)">
+    <option value="todos">Todos los estados</option>
+    <option value="seguimiento_pendiente">Por llamar</option>
+    <option value="en_tratamiento">En tratamiento</option>
+    <option value="finalizado">Finalizados</option>
+  </select>
+</div>
+
+<!-- Seguimientos list -->
+<div class="seguimientos-list">
+  @for (seg of filteredSeguimientos(); track seg.id; let i = $index) {
+    <div class="seg-card" [class.seg-card--alert]="seg.estadoSeguimiento === 'seguimiento_pendiente'" [class.seg-card--finished]="seg.estadoSeguimiento === 'finalizado'" [style.animation-delay.ms]="i * 50">
+
+      <!-- Alert banner -->
+      @if (seg.estadoSeguimiento === 'seguimiento_pendiente') {
+        <div class="seg-card__alert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 17H2a3 3 0 005-2.95A7 7 0 0119 9a4.98 4.98 0 013 8z"/>
+            <line x1="9.09" y1="21" x2="14.91" y2="21"/>
+          </svg>
+          <span>Lleva {{ seg.diasTranscurridos }} dias — momento de hacer seguimiento</span>
+          <button class="alert-btn" (click)="askMarcarContactado(seg)">Marcar contactado</button>
+        </div>
+      }
+
+      <div class="seg-card__body">
+        <!-- Left: client info -->
+        <div class="seg-card__client">
+          <div class="seg-card__avatar">
+            {{ seg.nombreCompleto.charAt(0) }}
+          </div>
+          <div class="seg-card__info">
+            <h3 class="seg-card__name">{{ seg.nombreCompleto }}</h3>
+
+            @if (editingContactId() === seg.id) {
+              <div class="seg-card__contact-edit">
+                <div class="contact-edit-field">
+                  <label>Celular</label>
+                  <input type="tel" [value]="editCelular()" (input)="editCelular.set($any($event.target).value)">
+                </div>
+                <div class="contact-edit-field">
+                  <label>Correo</label>
+                  <input type="email" [value]="editCorreo()" (input)="editCorreo.set($any($event.target).value)">
+                </div>
+                <div class="contact-edit-actions">
+                  <button class="btn-contact-save" (click)="saveContact()">Guardar</button>
+                  <button class="btn-contact-cancel" (click)="cancelEditContact()">Cancelar</button>
+                </div>
+              </div>
+            } @else {
+              <div class="seg-card__contact">
+                <span>{{ seg.celular }}</span>
+                @if (seg.correo) {
+                  <span class="seg-card__email">{{ seg.correo }}</span>
+                }
+                <button class="btn-edit-contact" (click)="startEditContact(seg)" title="Editar contacto">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+                    <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                  </svg>
+                </button>
+              </div>
+            }
+
+            <span class="seg-card__cedula">CI: {{ seg.cedula }}</span>
+          </div>
+        </div>
+
+        <!-- Center: package info -->
+        <div class="seg-card__paquete">
+          <div class="seg-card__paquete-header">
+            <span class="category-badge" [class]="getCategoryClass(seg.categoria)">{{ seg.categoria }}</span>
+            <span class="seg-card__monto">${{ seg.monto.toLocaleString('es-ES') }}</span>
+          </div>
+          <h4 class="seg-card__paquete-name">{{ seg.paquete }}</h4>
+          <div class="seg-card__dates">
+            <div class="seg-card__date-item">
+              <span class="seg-card__date-label">Vendido</span>
+              <span class="seg-card__date-value">{{ formatDate(seg.fechaVenta) }}</span>
+            </div>
+            <div class="seg-card__date-item">
+              <span class="seg-card__date-label">Finaliza</span>
+              <span class="seg-card__date-value">{{ formatDate(seg.fechaFinTratamiento) }}</span>
+            </div>
+            <div class="seg-card__date-item">
+              <span class="seg-card__date-label">Llamar</span>
+              <span class="seg-card__date-value">{{ formatDate(seg.fechaSeguimiento) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: progress -->
+        <div class="seg-card__progress">
+          <div class="seg-card__progress-header">
+            <span class="estado-badge" [class]="getEstadoClass(seg.estadoSeguimiento)">{{ getEstadoLabel(seg.estadoSeguimiento) }}</span>
+            <span class="seg-card__duracion">{{ seg.duracionMeses }} meses</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-bar__fill" [style.width.%]="seg.porcentajeProgreso" [style.background]="getProgressColor(seg)"></div>
+          </div>
+          <div class="seg-card__progress-info">
+            <span>{{ seg.porcentajeProgreso }}%</span>
+            <span class="seg-card__restante">
+              @if (seg.estadoSeguimiento === 'finalizado') {
+                Tratamiento finalizado
+              } @else {
+                Faltan {{ getDiasRestantesLabel(seg) }}
+              }
+            </span>
+          </div>
+
+          <div class="seg-card__actions">
+            <button class="btn-notas" (click)="openNotas(seg)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
+              </svg>
+              {{ seg.notas ? 'Notas' : 'Notas' }}
+            </button>
+            @if (seg.estadoSeguimiento !== 'finalizado') {
+              <button class="btn-finalizar" (click)="askFinalizar(seg)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
+                  <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+                Finalizar
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (seg.notas) {
+        <div class="seg-card__notas-preview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
+          </svg>
+          <span>{{ seg.notas }}</span>
+        </div>
+      }
+    </div>
+  } @empty {
+    <div class="empty-state">
+      <p>No se encontraron seguimientos con los filtros seleccionados</p>
+    </div>
+  }
+</div>
+
+<!-- Modal Notas -->
+@if (showNotasModal()) {
+  <div class="modal-overlay">
+    <div class="modal">
+      <div class="modal__header">
+        <h3>Notas — {{ selectedSeguimiento()?.nombreCompleto }}</h3>
+        <button class="btn-icon" (click)="closeNotas()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal__body">
+        <div class="form-group">
+          <label>Notas del seguimiento</label>
+          <textarea rows="5" [value]="notasTexto()" (input)="notasTexto.set($any($event.target).value)" placeholder="Ej: Paciente reporta mejoria, interesado en renovar paquete..."></textarea>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button class="btn-secondary" (click)="closeNotas()">Cancelar</button>
+        <button class="btn-primary" (click)="saveNotas()">Guardar Notas</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Confirm Finalizar -->
+@if (showConfirmFinalizar()) {
+  <div class="modal-overlay">
+    <div class="modal modal--sm">
+      <div class="modal__header">
+        <h3>Finalizar tratamiento</h3>
+      </div>
+      <div class="modal__body">
+        @if (finalizandoSeg(); as seg) {
+          <p class="confirm-text">
+            Esta seguro que desea marcar como finalizado el tratamiento de
+            <strong>{{ seg.nombreCompleto }}</strong> ({{ seg.paquete }})?
+          </p>
+          <p class="confirm-sub">Le quedan {{ getDiasRestantesLabel(seg) }} de tratamiento.</p>
+        }
+      </div>
+      <div class="modal__footer">
+        <button class="btn-secondary" (click)="cancelFinalizar()">Cancelar</button>
+        <button class="btn-primary" (click)="confirmarFinalizar()">Si, finalizar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Confirm Contactado -->
+@if (showConfirmContactado()) {
+  <div class="modal-overlay">
+    <div class="modal modal--sm">
+      <div class="modal__header">
+        <h3>Marcar como contactado</h3>
+      </div>
+      <div class="modal__body">
+        @if (contactandoSeg(); as seg) {
+          <p class="confirm-text">
+            Confirma que se comunico con <strong>{{ seg.nombreCompleto }}</strong> para hacer seguimiento de su tratamiento?
+          </p>
+        }
+      </div>
+      <div class="modal__footer">
+        <button class="btn-secondary" (click)="cancelContactado()">Cancelar</button>
+        <button class="btn-primary" (click)="confirmarContactado()">Si, contactado</button>
+      </div>
+    </div>
+  </div>
+}

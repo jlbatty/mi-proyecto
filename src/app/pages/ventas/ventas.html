@@ -45,15 +45,14 @@
       <circle cx="11" cy="11" r="8"/>
       <line x1="21" y1="21" x2="16.65" y2="16.65"/>
     </svg>
-    <input type="text" placeholder="Buscar por cliente, cedula, paquete o ID..." (input)="onSearch($event)" [value]="searchTerm()">
+    <input type="text" placeholder="Buscar por cliente, cedula o ID..." (input)="onSearch($event)" [value]="searchTerm()">
   </div>
 
   <select class="filter-select" (change)="onCategoryChange($event)">
     <option value="todas">Todas las categorias</option>
     <option value="Nutraceuticos">Nutraceuticos</option>
-    <option value="Fisioterapia">Fisioterapia</option>
     <option value="Nutricion">Nutricion</option>
-    <option value="Sueroterapia">Sueroterapia</option>
+    <option value="Detox Ionico">Detox Ionico</option>
   </select>
 
   <select class="filter-select" (change)="onStatusChange($event)">
@@ -92,7 +91,7 @@
           <th>ID</th>
           <th>Cliente</th>
           <th>Cedula</th>
-          <th>Paquete</th>
+          <th>Categoria</th>
           <th>Metodo</th>
           <th>Total</th>
           <th>Abono</th>
@@ -116,7 +115,6 @@
             </td>
             <td class="sales-table__cedula">{{ sale.cedula }}</td>
             <td>
-              <span class="paquete-name">{{ sale.paquete }}</span>
               <span class="category-badge" [class]="getCategoryClass(sale.categoria)">{{ sale.categoria }}</span>
             </td>
             <td>
@@ -212,25 +210,25 @@
           </div>
         </div>
 
-        <!-- Paquete y pago -->
+        <!-- Venta y pago -->
         <div class="form-section">
-          <h4 class="form-section__title">Paquete y pago</h4>
+          <h4 class="form-section__title">Venta y pago</h4>
 
           <div class="form-row">
             <div class="form-group">
-              <label>Paquete <span class="required">*</span></label>
-              <select [value]="formPaqueteId()" (change)="onPaqueteChange($event)">
-                <option value="">Seleccionar paquete...</option>
-                @for (paq of paquetesDisponibles(); track paq.id) {
-                  <option [value]="paq.id" [selected]="paq.id === formPaqueteId()">{{ paq.nombre }}</option>
-                }
+              <label>Categoria <span class="required">*</span></label>
+              <select [value]="formCategoria()" (change)="formCategoria.set($any($event.target).value)">
+                <option value="">Seleccionar categoria...</option>
+                <option value="Nutraceuticos">Nutraceuticos</option>
+                <option value="Nutricion">Nutricion</option>
+                <option value="Detox Ionico">Detox Ionico</option>
               </select>
             </div>
             <div class="form-group">
-              <label>Valor del paquete <span class="required">*</span></label>
+              <label>Valor de la venta <span class="required">*</span></label>
               <div class="input-bs">
                 <span class="input-bs__prefix">$</span>
-                <input type="number" [value]="formValor()" (input)="onValorChange($event)" [min]="0" placeholder="0">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" [value]="formValor() || ''" (input)="onValorChange($event)" placeholder="0">
               </div>
             </div>
           </div>
@@ -248,6 +246,7 @@
                 <option value="TD" [selected]="formMetodoPago() === 'TD'">Tarjeta de Debito</option>
                 <option value="Efectivo" [selected]="formMetodoPago() === 'Efectivo'">Efectivo</option>
                 <option value="Plataformas" [selected]="formMetodoPago() === 'Plataformas'">Plataformas</option>
+                <option value="Addi" [selected]="formMetodoPago() === 'Addi'">Addi</option>
               </select>
             </div>
             <div class="form-group">
@@ -265,7 +264,7 @@
           @if (formValor() > 0) {
             <div class="payment-summary">
               <div class="payment-row">
-                <span class="payment-label">Total del paquete</span>
+                <span class="payment-label">Total de la venta</span>
                 <span class="payment-value payment-value--total">${{ formTotal().toLocaleString('es-ES') }}</span>
               </div>
 
@@ -275,7 +274,7 @@
                     <label>Abono inicial</label>
                     <div class="input-bs">
                       <span class="input-bs__prefix">$</span>
-                      <input type="number" [value]="formAbono()" (input)="onAbonoChange($event)" [min]="0" [max]="formTotal()">
+                      <input type="text" inputmode="numeric" pattern="[0-9]*" [value]="formAbono() || ''" (input)="onAbonoChange($event)">
                     </div>
                   </div>
                 </div>
@@ -374,6 +373,7 @@
                       <option value="TD">Tarjeta de Debito</option>
                       <option value="Efectivo">Efectivo</option>
                       <option value="Plataformas">Plataformas</option>
+                      <option value="Addi">Addi</option>
                     </select>
                   </div>
                 </div>
@@ -466,12 +466,8 @@
           </div>
 
           <div class="detail-section">
-            <h4 class="form-section__title">Paquete y pago</h4>
+            <h4 class="form-section__title">Venta y pago</h4>
             <div class="detail-grid">
-              <div class="detail-item">
-                <span class="detail-label">Paquete</span>
-                <span class="detail-value">{{ venta.paquete }}</span>
-              </div>
               <div class="detail-item">
                 <span class="detail-label">Categoria</span>
                 <span class="category-badge" [class]="getCategoryClass(venta.categoria)">{{ venta.categoria }}</span>
@@ -569,6 +565,7 @@
                       <option value="TD">Tarjeta de Debito</option>
                       <option value="Efectivo">Efectivo</option>
                       <option value="Plataformas">Plataformas</option>
+                      <option value="Addi">Addi</option>
                     </select>
                   </div>
                 </div>
