@@ -223,6 +223,13 @@
   color: var(--color-primary-dark);
 }
 
+.filter-breakdown {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
 // Table
 .table-card {
   background: var(--color-surface);
@@ -233,7 +240,9 @@
 }
 
 .table-scroll {
-  overflow-x: auto;
+  overflow: auto;
+  // El scroll (vertical y horizontal) vive aqui dentro para poder fijar el header.
+  max-height: calc(100vh - 300px);
 }
 
 .sales-table {
@@ -253,6 +262,12 @@
       background: var(--color-surface-warm);
       border-bottom: 1px solid var(--color-border-light);
       white-space: nowrap;
+      // Header fijo: permanece visible al desplazar las filas hacia arriba.
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      // Sombra sutil para separar el header de las filas al hacer scroll.
+      box-shadow: 0 1px 0 var(--color-border-light);
     }
   }
 
@@ -1046,6 +1061,41 @@
     font-weight: 700;
     color: var(--color-primary);
     font-variant-numeric: tabular-nums;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    margin-left: auto;
+  }
+}
+
+// Edicion inline de un abono dentro de la lista
+.abono-edit {
+  width: 100%;
+
+  &__fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .form-group {
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .abono-edit__fields {
+    grid-template-columns: 1fr;
   }
 }
 

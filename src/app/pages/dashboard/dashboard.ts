@@ -10,7 +10,6 @@ interface Venta {
   id: string;
   nombreCompleto: string;
   paquete: string;
-  categoria: string;
   monto: number;
   metodoPago: string;
   abono: number;
@@ -161,15 +160,6 @@ export class Dashboard implements OnInit {
     if (!dateStr) return '';
     const d = new Date(dateStr + 'T12:00:00');
     return d.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
-  }
-
-  getCategoryClass(cat: string): string {
-    const map: Record<string, string> = {
-      'Nutraceuticos': 'cat-nutra',
-      'Nutricion': 'cat-nutri',
-      'Detox Ionico': 'cat-detox'
-    };
-    return map[cat] || '';
   }
 
   getStatusClass(estado: string): string {

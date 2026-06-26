@@ -60,7 +60,6 @@ export class App {
     const items = [
       { path: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
       { path: '/ventas', label: 'Ventas', icon: 'ventas' },
-      { path: '/seguimientos', label: 'Seguimientos', icon: 'seguimientos' },
       { path: '/comisiones', label: 'Comisiones', icon: 'comisiones' },
     ];
     if (this.user()?.perfil === 'admin') {

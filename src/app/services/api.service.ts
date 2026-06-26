@@ -89,26 +89,14 @@ export class ApiService {
     return this.http.get<any[]>(`${this.base}/abonos?userId=${this.userId}`);
   }
 
+  updateAbono(abonoId: string, data: any): Observable<any> {
+    return this.http.put(`${this.base}/abonos/${abonoId}`, data);
+  }
+
   deleteAbono(abonoId: string): Observable<any> {
     return this.http.delete(`${this.base}/abonos/${abonoId}`);
   }
 
-  // ── Seguimientos ──
-  getSeguimientos(params?: { search?: string; estado?: string }): Observable<any[]> {
-    const query = new URLSearchParams();
-    query.set('userId', this.userId);
-    if (params?.search) query.set('search', params.search);
-    if (params?.estado) query.set('estado', params.estado);
-    return this.http.get<any[]>(`${this.base}/seguimientos?${query.toString()}`);
-  }
-
-  updateSeguimiento(id: string, data: any): Observable<any> {
-    return this.http.put(`${this.base}/seguimientos/${id}`, data);
-  }
-
-  marcarContactado(id: string): Observable<any> {
-    return this.http.post(`${this.base}/seguimientos/${id}/contactado`, {});
-  }
 
   // ── Auth ──
   register(data: { nombre: string; apellido: string; usuario: string; password: string }): Observable<any> {

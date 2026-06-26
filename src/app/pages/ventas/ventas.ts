@@ -1,4 +1,4 @@
-import { Component, signal, computed, inject, OnInit } from '@angular/core';
+﻿import { Component, signal, computed, inject, OnInit } from '@angular/core';
 import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 
@@ -8,13 +8,11 @@ interface Venta {
   cedula: string;
   celular: string;
   correo: string;
-  categoria: string;
   monto: number;
   metodoPago: string;
   abono: number;
   pendiente: number;
   fechaCompromiso: string;
-  duracionMeses: number;
   fecha: string;
   estado: string;
   comisionPorcentaje?: number;
@@ -30,6 +28,7 @@ interface Abono {
   comisionPorcentaje: number;
   valorComisionable?: number;
   comisionValor: number;
+  ventaNombreCompleto?: string;
   createdAt: any;
 }
 
@@ -57,7 +56,6 @@ export class Ventas implements OnInit {
   tipoComision = computed(() => this.auth.user()?.tipoContrato || 'sin_basico');
 
   searchTerm = signal('');
-  selectedCategory = signal('todas');
   selectedStatus = signal('todos');
   quincenas = this.buildQuincenas();
   quincenaSeleccionada = signal('todas');
@@ -91,11 +89,9 @@ export class Ventas implements OnInit {
   formCedula = signal('');
   formCelular = signal('');
   formCorreo = signal('');
-  formCategoria = signal('');
   formValor = signal(0);
   formMetodoPago = signal('');
   formAbono = signal(0);
-  formDuracion = signal(0);
   formFechaVenta = signal(new Date().toISOString().split('T')[0]);
   formFechaCompromiso = signal('');
   formComisionPorcentaje = signal(0);
@@ -113,25 +109,23 @@ export class Ventas implements OnInit {
     const nombre = this.formNombre().trim();
     const cedula = this.formCedula().trim();
     const celular = this.formCelular().trim();
-    const categoria = this.formCategoria();
     const valor = this.formValor();
     const metodo = this.formMetodoPago();
     const abono = this.formAbono();
     const pendiente = this.formPendiente();
     const fechaCompromiso = this.formFechaCompromiso();
-    const duracion = this.formDuracion();
     const fechaVenta = this.formFechaVenta();
-    if (!nombre || !cedula || !celular || !categoria || !metodo || !fechaVenta || !duracion || valor <= 0 || abono < 0) return false;
+    if (!nombre || !cedula || !celular || !metodo || !fechaVenta || valor <= 0 || abono < 0) return false;
     if (pendiente > 0 && !fechaCompromiso) return false;
     return true;
   });
 
   allSales = signal<Venta[]>([]);
+  allAbonos = signal<Abono[]>([]);
 
   filteredSales = computed(() => {
     let sales = this.allSales();
     const search = this.searchTerm().toLowerCase();
-    const cat = this.selectedCategory();
     const status = this.selectedStatus();
 
     // Filtro quincena
@@ -159,17 +153,68 @@ export class Ventas implements OnInit {
         s.id.toLowerCase().includes(search)
       );
     }
-    if (cat !== 'todas') {
-      sales = sales.filter(s => s.categoria === cat);
-    }
     if (status !== 'todos') {
       sales = sales.filter(s => s.estado === status);
     }
     return sales;
   });
 
+  // Volumen total contratado de las ventas filtradas (incluye lo pendiente por pagar)
   totalFiltered = computed(() =>
     this.filteredSales().reduce((sum, s) => sum + s.monto, 0)
+  );
+
+  totalPendiente = computed(() =>
+    this.filteredSales().reduce((sum, s) => sum + (s.pendiente || 0), 0)
+  );
+
+  // Ventana de fechas activa: quincena seleccionada acotada por el filtro adicional.
+  // Vacio = sin limite (cuando se selecciona "Todas las fechas").
+  private periodoDesde = computed(() => {
+    let desde = '';
+    const qId = this.quincenaSeleccionada();
+    if (qId !== 'todas') {
+      const q = this.quincenas.find(x => x.id === qId);
+      if (q) desde = q.desde;
+    }
+    const extra = this.fechaDesde();
+    if (extra && (!desde || extra > desde)) desde = extra;
+    return desde;
+  });
+
+  private periodoHasta = computed(() => {
+    let hasta = '';
+    const qId = this.quincenaSeleccionada();
+    if (qId !== 'todas') {
+      const q = this.quincenas.find(x => x.id === qId);
+      if (q) hasta = q.hasta;
+    }
+    const extra = this.fechaHasta();
+    if (extra && (!hasta || extra < hasta)) hasta = extra;
+    return hasta;
+  });
+
+  // Recibido = dinero que efectivamente ingreso en el periodo. Se suman los abonos por
+  // SU PROPIA fecha de abono (no por la fecha de la venta), igual que en Comisiones:
+  // un abono cuenta en el mes en que entro aunque la venta sea de otro mes.
+  abonosDelPeriodo = computed(() => {
+    const desde = this.periodoDesde();
+    const hasta = this.periodoHasta();
+    const search = this.searchTerm().toLowerCase();
+    return this.allAbonos().filter(a => {
+      if (desde && (!a.fecha || a.fecha < desde)) return false;
+      if (hasta && (!a.fecha || a.fecha > hasta)) return false;
+      if (search) {
+        const nombre = (a.ventaNombreCompleto || '').toLowerCase();
+        const vid = (a.ventaId || '').toLowerCase();
+        if (!nombre.includes(search) && !vid.includes(search)) return false;
+      }
+      return true;
+    });
+  });
+
+  totalAbonado = computed(() =>
+    this.abonosDelPeriodo().reduce((sum, a) => sum + (a.monto || 0), 0)
   );
 
   ngOnInit() {
@@ -185,28 +230,33 @@ export class Ventas implements OnInit {
       },
       error: () => this.loading.set(false)
     });
+    this.loadAllAbonos();
+  }
+
+  // Todos los abonos del usuario, para calcular el "Recibido" por fecha de abono.
+  private loadAllAbonos() {
+    this.api.getAbonosByUser().subscribe({
+      next: (abonos) => this.allAbonos.set(abonos || []),
+      error: () => this.allAbonos.set([])
+    });
   }
 
   onSearch(event: Event) {
     this.searchTerm.set((event.target as HTMLInputElement).value);
   }
 
-  onCategoryChange(event: Event) {
-    this.selectedCategory.set((event.target as HTMLSelectElement).value);
-  }
-
   onStatusChange(event: Event) {
     this.selectedStatus.set((event.target as HTMLSelectElement).value);
   }
 
-  // ── Crear ──
+  // â”€â”€ Crear â”€â”€
   openNewModal() {
     this.editingVenta.set(null);
     this.resetForm();
     this.showModal.set(true);
   }
 
-  // ── Ver ──
+  // â”€â”€ Ver â”€â”€
   viewVenta(venta: Venta) {
     this.viewingVenta.set(venta);
     this.showViewModal.set(true);
@@ -235,7 +285,7 @@ export class Ventas implements OnInit {
     this.showAbonoForm.set(false);
   }
 
-  // ── Abonos ──
+  // â”€â”€ Abonos â”€â”€
   openAbonoForm() {
     this.abonoMonto.set(0);
     this.abonoFecha.set(new Date().toISOString().split('T')[0]);
@@ -331,6 +381,51 @@ export class Ventas implements OnInit {
     });
   }
 
+  // â”€â”€ Editar abono (inline en la lista) â”€â”€
+  editingAbonoId = signal<string | null>(null);
+  editAbonoMonto = signal(0);
+  editAbonoFecha = signal('');
+  editAbonoMetodo = signal('');
+  savingAbonoEdit = signal(false);
+
+  editAbonoValid = computed(() =>
+    this.editAbonoMonto() > 0 && !!this.editAbonoFecha() && !!this.editAbonoMetodo()
+  );
+
+  openEditAbono(abono: Abono) {
+    this.editingAbonoId.set(abono.id);
+    this.editAbonoMonto.set(abono.monto);
+    this.editAbonoFecha.set(abono.fecha);
+    this.editAbonoMetodo.set(abono.metodoPago);
+  }
+
+  cancelEditAbono() {
+    this.editingAbonoId.set(null);
+    this.savingAbonoEdit.set(false);
+  }
+
+  saveEditAbono(abono: Abono) {
+    const venta = this.currentVenta();
+    if (!venta || !this.editAbonoValid()) return;
+    this.savingAbonoEdit.set(true);
+    this.api.updateAbono(abono.id, {
+      monto: this.editAbonoMonto(),
+      fecha: this.editAbonoFecha(),
+      metodoPago: this.editAbonoMetodo()
+    }).subscribe({
+      next: () => {
+        this.savingAbonoEdit.set(false);
+        this.editingAbonoId.set(null);
+        this.showSuccessAlert('Abono actualizado y comisiones recalculadas');
+        this.refreshCurrentVenta(venta.id);
+      },
+      error: (err) => {
+        this.savingAbonoEdit.set(false);
+        this.showErrorAlert(err?.error?.error || 'Error al actualizar el abono');
+      }
+    });
+  }
+
   private refreshCurrentVenta(ventaId: string) {
     // Refrescar abonos
     this.loadAbonos(ventaId);
@@ -371,18 +466,16 @@ export class Ventas implements OnInit {
     return Math.max(0, monto - Math.round(monto * pct));
   }
 
-  // ── Editar ──
+  // â”€â”€ Editar â”€â”€
   openEditModal(venta: Venta) {
     this.editingVenta.set(venta);
     this.formNombre.set(venta.nombreCompleto || '');
     this.formCedula.set(venta.cedula || '');
     this.formCelular.set(venta.celular || '');
     this.formCorreo.set(venta.correo || '');
-    this.formCategoria.set(venta.categoria || '');
     this.formValor.set(venta.monto || 0);
     this.formMetodoPago.set(venta.metodoPago || '');
     this.formAbono.set(venta.abono || 0);
-    this.formDuracion.set(Number(venta.duracionMeses) || 0);
     this.formFechaVenta.set(venta.fecha || '');
     this.formFechaCompromiso.set(venta.fechaCompromiso || '');
     this.formComisionPorcentaje.set(venta.comisionPorcentaje || 0);
@@ -410,7 +503,7 @@ export class Ventas implements OnInit {
     this.formComisionPorcentaje.set(this.calcularComisionPorcentaje(base));
   }
 
-  // ── Eliminar ──
+  // â”€â”€ Eliminar â”€â”€
   confirmDelete(venta: Venta) {
     this.deletingVenta.set(venta);
     this.showConfirmDelete.set(true);
@@ -478,7 +571,6 @@ export class Ventas implements OnInit {
     const abono = this.formAbono();
     const pendiente = this.formPendiente();
     const editing = this.editingVenta();
-    const categoria = this.formCategoria();
 
     if (editing) {
       const data = {
@@ -486,11 +578,9 @@ export class Ventas implements OnInit {
         cedula: this.formCedula().trim(),
         celular: this.formCelular().trim(),
         correo: this.formCorreo().trim(),
-        categoria,
         monto: this.formValor(),
         metodoPago: this.formMetodoPago(),
         abono,
-        duracionMeses: this.formDuracion(),
         fecha: this.formFechaVenta(),
         comisionPorcentaje: this.formComisionPorcentaje(),
         baseComisionable: this.formBaseComisionable(),
@@ -512,12 +602,10 @@ export class Ventas implements OnInit {
         cedula: this.formCedula().trim(),
         celular: this.formCelular().trim(),
         correo: this.formCorreo().trim(),
-        categoria,
         monto: this.formValor(),
         metodoPago: this.formMetodoPago(),
         abono,
         fecha: this.formFechaVenta(),
-        duracionMeses: this.formDuracion(),
         comisionPorcentaje,
         baseComisionable,
         fechaCompromiso: pendiente > 0 ? this.formFechaCompromiso() : '',
@@ -538,11 +626,9 @@ export class Ventas implements OnInit {
     this.formCedula.set('');
     this.formCelular.set('');
     this.formCorreo.set('');
-    this.formCategoria.set('');
     this.formValor.set(0);
     this.formMetodoPago.set('');
     this.formAbono.set(0);
-    this.formDuracion.set(0);
     this.formFechaVenta.set(new Date().toISOString().split('T')[0]);
     this.formFechaCompromiso.set('');
     this.formComisionPorcentaje.set(0);
@@ -561,16 +647,12 @@ export class Ventas implements OnInit {
       { nombre: 'Jorge Diaz', correo: 'jorge.diaz@email.com' },
     ];
     const metodos = ['Efectivo', 'TC', 'TD', 'Plataformas', 'Addi'];
-    const categorias = ['Nutraceuticos', 'Nutricion', 'Detox Ionico'];
 
     const cliente = clientes[Math.floor(Math.random() * clientes.length)];
     const metodo = metodos[Math.floor(Math.random() * metodos.length)];
-    const categoria = categorias[Math.floor(Math.random() * categorias.length)];
     const cedula = String(10000000 + Math.floor(Math.random() * 90000000));
     const celular = '3' + String(100000000 + Math.floor(Math.random() * 900000000));
 
-    const duraciones = [3, 4, 6];
-    const duracion = duraciones[Math.floor(Math.random() * duraciones.length)];
     const valoresVenta = [1500000, 2000000, 2500000, 3000000, 3500000, 4000000, 5000000];
     const valorTotal = valoresVenta[Math.floor(Math.random() * valoresVenta.length)];
 
@@ -589,12 +671,10 @@ export class Ventas implements OnInit {
       cedula,
       celular,
       correo: cliente.correo,
-      categoria,
       monto: valorTotal,
       metodoPago: metodo,
       abono,
       fecha: fechaHoy.toISOString().split('T')[0],
-      duracionMeses: duracion,
       comisionPorcentaje,
       baseComisionable,
       fechaCompromiso: fechaCompromiso.toISOString().split('T')[0],
@@ -603,19 +683,10 @@ export class Ventas implements OnInit {
     this.api.createVenta(data).subscribe({
       next: () => {
         this.loadVentas();
-        this.showSuccessAlert(`Venta de prueba: ${cliente.nombre} — ${categoria} ($${valorTotal.toLocaleString('es-ES')}, abono $${abono.toLocaleString('es-ES')})`);
+        this.showSuccessAlert(`Venta de prueba: ${cliente.nombre} ($${valorTotal.toLocaleString('es-ES')}, abono $${abono.toLocaleString('es-ES')})`);
       },
       error: () => this.showErrorAlert('Error al crear venta de prueba')
     });
-  }
-
-  getCategoryClass(cat: string): string {
-    const map: Record<string, string> = {
-      'Nutraceuticos': 'cat-nutra',
-      'Nutricion': 'cat-nutri',
-      'Detox Ionico': 'cat-detox'
-    };
-    return map[cat] || '';
   }
 
   getStatusClass(estado: string): string {
@@ -674,3 +745,4 @@ export class Ventas implements OnInit {
     return quincenas;
   }
 }
+

@@ -130,7 +130,6 @@
         <div class="venta-group__info">
           <span class="venta-group__name">{{ grupo.venta.nombre }}</span>
           <span class="venta-group__paquete">{{ grupo.venta.paquete }}</span>
-          <span class="category-badge" [class]="getCategoryClass(grupo.venta.categoria)">{{ grupo.venta.categoria }}</span>
         </div>
         <div class="venta-group__numbers">
           <div class="venta-group__num">
@@ -191,6 +190,12 @@
                   </td>
                   <td class="text-right col-money col-comision">${{ a.comisionValor.toLocaleString('es-ES') }}</td>
                   <td class="col-actions">
+                    <button class="btn-action btn-action--edit" title="Editar abono" (click)="openEditAbono(a)">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+                        <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                      </svg>
+                    </button>
                     <button class="btn-action btn-action--delete" title="Eliminar abono" (click)="deleteAbono(a)">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="3 6 5 6 21 6"/>
@@ -335,23 +340,6 @@
 
 <!-- Desglose -->
 <div class="ref-tables">
-  @if (calPorCategoria().length > 0) {
-    <div class="ref-table ref-table--active">
-      <h4>Por Categoria</h4>
-      <table>
-        <thead><tr><th>Categoria</th><th>Abonos</th><th>Monto</th></tr></thead>
-        <tbody>
-          @for (c of calPorCategoria(); track c.categoria) {
-            <tr>
-              <td><span class="category-badge" [class]="getCategoryClass(c.categoria)">{{ c.categoria }}</span></td>
-              <td>{{ c.cantidad }}</td>
-              <td>${{ c.monto.toLocaleString('es-ES') }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
   @if (calPorMetodo().length > 0) {
     <div class="ref-table ref-table--active">
       <h4>Por Metodo de Pago</h4>
@@ -381,7 +369,6 @@
         <div class="venta-group__info">
           <span class="venta-group__name">{{ grupo.venta.nombre }}</span>
           <span class="venta-group__paquete">{{ grupo.venta.paquete }}</span>
-          <span class="category-badge" [class]="getCategoryClass(grupo.venta.categoria)">{{ grupo.venta.categoria }}</span>
         </div>
         <div class="venta-group__numbers">
           <div class="venta-group__num">
@@ -442,6 +429,12 @@
                   </td>
                   <td class="text-right col-money col-comision">${{ a.comisionValor.toLocaleString('es-ES') }}</td>
                   <td class="col-actions">
+                    <button class="btn-action btn-action--edit" title="Editar abono" (click)="openEditAbono(a)">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+                        <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                      </svg>
+                    </button>
                     <button class="btn-action btn-action--delete" title="Eliminar abono" (click)="deleteAbono(a)">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="3 6 5 6 21 6"/>
@@ -472,3 +465,66 @@
 }
 
 } <!-- fin modo calendario -->
+
+<!-- Modal Editar Abono -->
+@if (editingAbono(); as abono) {
+  <div class="modal-overlay" (click)="cancelEditAbono()">
+    <div class="modal modal--sm" (click)="$event.stopPropagation()">
+      <div class="modal__header">
+        <h3>Editar Abono</h3>
+        <button class="btn-icon" (click)="cancelEditAbono()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal__body">
+        <div class="edit-abono__head">
+          <span class="edit-abono__head-label">Cliente</span>
+          <span class="edit-abono__cliente">{{ abono.ventaNombreCompleto }}</span>
+        </div>
+
+        <div class="edit-abono__hint">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="16" x2="12" y2="12"/>
+            <line x1="12" y1="8" x2="12.01" y2="8"/>
+          </svg>
+          <span>Al guardar se recalculan la comisión y los totales de la venta según el cambio.</span>
+        </div>
+
+        <div class="form-group">
+          <label>Monto <span class="required">*</span></label>
+          <div class="input-bs">
+            <span class="input-bs__prefix">$</span>
+            <input type="number" [value]="editMonto()" (input)="editMonto.set(+$any($event.target).value)" min="0">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Fecha del abono <span class="required">*</span></label>
+            <input type="date" [value]="editFecha()" (input)="editFecha.set($any($event.target).value)">
+          </div>
+          <div class="form-group">
+            <label>Metodo de pago <span class="required">*</span></label>
+            <select [value]="editMetodo()" (change)="editMetodo.set($any($event.target).value)">
+              <option value="TC">Tarjeta de Credito</option>
+              <option value="TD">Tarjeta de Debito</option>
+              <option value="Efectivo">Efectivo</option>
+              <option value="Plataformas">Plataformas</option>
+              <option value="Addi">Addi</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button class="btn-secondary" (click)="cancelEditAbono()">Cancelar</button>
+        <button class="btn-primary" [class.disabled]="!editAbonoIsValid() || savingEdit()" (click)="saveEditAbono()">
+          {{ savingEdit() ? 'Guardando...' : 'Guardar Cambios' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

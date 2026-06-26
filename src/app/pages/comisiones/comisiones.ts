@@ -14,7 +14,6 @@ interface Abono {
   comisionValor: number;
   ventaNombreCompleto: string;
   ventaPaquete: string;
-  ventaCategoria: string;
   ventaMontoTotal: number;
   ventaMetodoPago?: string;
 }
@@ -34,12 +33,12 @@ const COMISIONES_SIN_BASICO = [
   { min: 3800001, max: Infinity, rate: 0.20 },
 ];
 
-// Bonos MENSUALES (sobre ingreso neto del mes: Addi -30%, resto -10%).
+// Bonos MENSUALES (sobre ingreso neto del mes: dinero ingresado -10% plano, todos los metodos).
 // Aplica igual para con_basico y sin_basico.
 const BONOS_MENSUALES = [
-  { meta: 40000000, bono: 1000000 },
-  { meta: 55000000, bono: 1500000 },
-  { meta: 70000000, bono: 2000000 },
+  { meta: 35000000, bono: 1000000 },
+  { meta: 45000000, bono: 1500000 },
+  { meta: 55000000, bono: 2000000 },
 ];
 
 interface Quincena {
@@ -130,11 +129,11 @@ export class Comisiones implements OnInit {
 
   // Abonos agrupados por venta
   abonosAgrupados = computed(() => {
-    const map = new Map<string, { venta: { id: string; nombre: string; paquete: string; categoria: string; monto: number }; abonos: Abono[] }>();
+    const map = new Map<string, { venta: { id: string; nombre: string; paquete: string; monto: number }; abonos: Abono[] }>();
     for (const a of this.abonosFiltrados()) {
       if (!map.has(a.ventaId)) {
         map.set(a.ventaId, {
-          venta: { id: a.ventaId, nombre: a.ventaNombreCompleto, paquete: a.ventaPaquete, categoria: a.ventaCategoria, monto: a.ventaMontoTotal },
+          venta: { id: a.ventaId, nombre: a.ventaNombreCompleto, paquete: a.ventaPaquete, monto: a.ventaMontoTotal },
           abonos: []
         });
       }
@@ -145,11 +144,11 @@ export class Comisiones implements OnInit {
 
   // Calendario agrupados
   abonosCalAgrupados = computed(() => {
-    const map = new Map<string, { venta: { id: string; nombre: string; paquete: string; categoria: string; monto: number }; abonos: Abono[] }>();
+    const map = new Map<string, { venta: { id: string; nombre: string; paquete: string; monto: number }; abonos: Abono[] }>();
     for (const a of this.abonosCalendario()) {
       if (!map.has(a.ventaId)) {
         map.set(a.ventaId, {
-          venta: { id: a.ventaId, nombre: a.ventaNombreCompleto, paquete: a.ventaPaquete, categoria: a.ventaCategoria, monto: a.ventaMontoTotal },
+          venta: { id: a.ventaId, nombre: a.ventaNombreCompleto, paquete: a.ventaPaquete, monto: a.ventaMontoTotal },
           abonos: []
         });
       }
@@ -164,9 +163,10 @@ export class Comisiones implements OnInit {
   totalPago = computed(() => this.basicoProporcional() + this.totalComisiones());
   cantidadAbonos = computed(() => this.abonosFiltrados().length);
 
-  // Ingreso NETO mensual para bonos: usa valorComisionable (descuento Addi 30% / resto 10% ya aplicado por el back)
+  // Ingreso NETO mensual para bonos: dinero ingresado (abonos pagados) menos 10% plano a todo (sin importar metodo).
+  // Lo pendiente por pagar no se suma porque solo existen abonos de pagos ya recibidos.
   ingresoParaBono = computed(() => {
-    return this.abonosMesCompleto().reduce((s, a) => s + (a.valorComisionable ?? 0), 0);
+    return this.abonosMesCompleto().reduce((s, a) => s + (a.monto - Math.round(a.monto * 0.10)), 0);
   });
 
   bonoGanado = computed(() => {
@@ -283,7 +283,7 @@ export class Comisiones implements OnInit {
   });
 
   calIngresoParaBono = computed(() => {
-    return this.calAbonosMesCompleto().reduce((s, a) => s + (a.valorComisionable ?? 0), 0);
+    return this.calAbonosMesCompleto().reduce((s, a) => s + (a.monto - Math.round(a.monto * 0.10)), 0);
   });
 
   calBonoGanado = computed(() => {
@@ -318,17 +318,6 @@ export class Comisiones implements OnInit {
     const rango = sig.meta - metaAnterior;
     const avance = ingreso - metaAnterior;
     return Math.max(0, Math.min(100, Math.round((avance / rango) * 100)));
-  });
-
-  calPorCategoria = computed(() => {
-    const map = new Map<string, { cantidad: number; monto: number }>();
-    for (const a of this.abonosCalendario()) {
-      const entry = map.get(a.ventaCategoria) || { cantidad: 0, monto: 0 };
-      entry.cantidad++;
-      entry.monto += a.monto;
-      map.set(a.ventaCategoria, entry);
-    }
-    return Array.from(map.entries()).map(([cat, data]) => ({ categoria: cat, ...data }));
   });
 
   calPorMetodo = computed(() => {
@@ -368,6 +357,51 @@ export class Comisiones implements OnInit {
         this.loadAbonos();
       },
       error: () => this.showErrorAlert('Error al eliminar el abono')
+    });
+  }
+
+  // ── Editar abono ──
+  editingAbono = signal<Abono | null>(null);
+  editMonto = signal(0);
+  editFecha = signal('');
+  editMetodo = signal('');
+  savingEdit = signal(false);
+
+  editAbonoIsValid = computed(() => {
+    return this.editMonto() > 0 && !!this.editFecha() && !!this.editMetodo();
+  });
+
+  openEditAbono(abono: Abono) {
+    this.editingAbono.set(abono);
+    this.editMonto.set(abono.monto);
+    this.editFecha.set(abono.fecha);
+    this.editMetodo.set(abono.metodoPago);
+  }
+
+  cancelEditAbono() {
+    this.editingAbono.set(null);
+    this.savingEdit.set(false);
+  }
+
+  saveEditAbono() {
+    const abono = this.editingAbono();
+    if (!abono || !this.editAbonoIsValid()) return;
+    this.savingEdit.set(true);
+    this.api.updateAbono(abono.id, {
+      monto: this.editMonto(),
+      fecha: this.editFecha(),
+      metodoPago: this.editMetodo()
+    }).subscribe({
+      next: () => {
+        this.savingEdit.set(false);
+        this.editingAbono.set(null);
+        this.showSuccessAlert('Abono actualizado y comisiones recalculadas');
+        this.loadAbonos();
+      },
+      error: (err) => {
+        this.savingEdit.set(false);
+        this.showErrorAlert(err?.error?.error || 'Error al actualizar el abono');
+      }
     });
   }
 
@@ -453,15 +487,6 @@ export class Comisiones implements OnInit {
     const year = now.getFullYear();
     if (day <= 15) return `${year}-${mm}-q1`;
     return `${year}-${mm}-q2`;
-  }
-
-  getCategoryClass(cat: string): string {
-    const map: Record<string, string> = {
-      'Nutraceuticos': 'cat-nutra',
-      'Nutricion': 'cat-nutri',
-      'Detox Ionico': 'cat-detox'
-    };
-    return map[cat] || '';
   }
 
   getMetodoClass(metodo: string): string {

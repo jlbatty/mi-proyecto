@@ -48,13 +48,6 @@
     <input type="text" placeholder="Buscar por cliente, cedula o ID..." (input)="onSearch($event)" [value]="searchTerm()">
   </div>
 
-  <select class="filter-select" (change)="onCategoryChange($event)">
-    <option value="todas">Todas las categorias</option>
-    <option value="Nutraceuticos">Nutraceuticos</option>
-    <option value="Nutricion">Nutricion</option>
-    <option value="Detox Ionico">Detox Ionico</option>
-  </select>
-
   <select class="filter-select" (change)="onStatusChange($event)">
     <option value="todos">Todos los estados</option>
     <option value="completada">Completada</option>
@@ -70,7 +63,13 @@
 
   <div class="filter-summary">
     <span class="filter-count">{{ filteredSales().length }} ventas</span>
-    <span class="filter-total">Total: ${{ totalFiltered().toLocaleString('es-ES') }}</span>
+    <span class="filter-total" title="Volumen total contratado: suma del valor de todas las ventas, incluyendo lo que aun esta pendiente por pagar">
+      Volumen total (incluye pendiente): ${{ totalFiltered().toLocaleString('es-ES') }}
+    </span>
+    <span class="filter-breakdown">
+      <span title="Dinero efectivamente ingresado en el periodo: suma de los abonos por su fecha de abono, sin importar en que mes se registro la venta (igual que en Comisiones)">Recibido: ${{ totalAbonado().toLocaleString('es-ES') }}</span>
+      · Pendiente: ${{ totalPendiente().toLocaleString('es-ES') }}
+    </span>
   </div>
 </div>
 
@@ -91,12 +90,10 @@
           <th>ID</th>
           <th>Cliente</th>
           <th>Cedula</th>
-          <th>Categoria</th>
           <th>Metodo</th>
           <th>Total</th>
           <th>Abono</th>
           <th>Pendiente</th>
-          <th>Meses</th>
           <th>Fecha</th>
           <th>Estado</th>
           <th>Acciones</th>
@@ -115,9 +112,6 @@
             </td>
             <td class="sales-table__cedula">{{ sale.cedula }}</td>
             <td>
-              <span class="category-badge" [class]="getCategoryClass(sale.categoria)">{{ sale.categoria }}</span>
-            </td>
-            <td>
               <span class="metodo-badge" [class]="getMetodoClass(sale.metodoPago)">{{ sale.metodoPago }}</span>
             </td>
             <td class="sales-table__amount">${{ sale.monto.toLocaleString('es-ES') }}</td>
@@ -130,7 +124,6 @@
                 <span class="paid-full">Pagado</span>
               }
             </td>
-            <td class="sales-table__meses">{{ sale.duracionMeses || '—' }}</td>
             <td class="sales-table__date">{{ sale.fecha }}</td>
             <td>
               <span class="status-badge" [class]="getStatusClass(sale.estado)">
@@ -160,7 +153,7 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="12" class="empty-state">
+            <td colspan="10" class="empty-state">
               <p>No se encontraron ventas con los filtros seleccionados</p>
             </td>
           </tr>
@@ -216,28 +209,19 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label>Categoria <span class="required">*</span></label>
-              <select [value]="formCategoria()" (change)="formCategoria.set($any($event.target).value)">
-                <option value="">Seleccionar categoria...</option>
-                <option value="Nutraceuticos">Nutraceuticos</option>
-                <option value="Nutricion">Nutricion</option>
-                <option value="Detox Ionico">Detox Ionico</option>
-              </select>
-            </div>
-            <div class="form-group">
               <label>Valor de la venta <span class="required">*</span></label>
               <div class="input-bs">
                 <span class="input-bs__prefix">$</span>
                 <input type="text" inputmode="numeric" pattern="[0-9]*" [value]="formValor() || ''" (input)="onValorChange($event)" placeholder="0">
               </div>
             </div>
-          </div>
-
-          <div class="form-row form-row--3">
             <div class="form-group">
               <label>Fecha de la venta <span class="required">*</span></label>
               <input type="date" [value]="formFechaVenta()" (input)="formFechaVenta.set($any($event.target).value)">
             </div>
+          </div>
+
+          <div class="form-row">
             <div class="form-group">
               <label>Metodo de pago <span class="required">*</span></label>
               <select [value]="formMetodoPago()" (change)="formMetodoPago.set($any($event.target).value)">
@@ -247,15 +231,6 @@
                 <option value="Efectivo" [selected]="formMetodoPago() === 'Efectivo'">Efectivo</option>
                 <option value="Plataformas" [selected]="formMetodoPago() === 'Plataformas'">Plataformas</option>
                 <option value="Addi" [selected]="formMetodoPago() === 'Addi'">Addi</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Duracion tratamiento <span class="required">*</span></label>
-              <select [value]="formDuracion()" (change)="formDuracion.set(+$any($event.target).value)">
-                <option [value]="0" [selected]="formDuracion() === 0">Seleccionar...</option>
-                <option [value]="3" [selected]="formDuracion() === 3">3 meses</option>
-                <option [value]="4" [selected]="formDuracion() === 4">4 meses</option>
-                <option [value]="6" [selected]="formDuracion() === 6">6 meses</option>
               </select>
             </div>
           </div>
@@ -394,22 +369,64 @@
               <div class="abonos-list">
                 @for (abono of viewingAbonos(); track abono.id) {
                   <div class="abono-item">
-                    <div class="abono-item__top">
-                      <span class="abono-item__monto">${{ abono.monto.toLocaleString('es-ES') }}</span>
-                      <span class="abono-item__fecha">{{ abono.fecha }}</span>
-                      <span class="metodo-badge" [class]="getMetodoClass(abono.metodoPago)">{{ abono.metodoPago }}</span>
-                    </div>
-                    <div class="abono-item__bottom">
-                      <span class="abono-item__detail">Comisionable: ${{ (abono.valorComisionable || 0).toLocaleString('es-ES') }}</span>
-                      <span class="abono-item__calc">× {{ (abono.comisionPorcentaje * 100) }}%</span>
-                      <span class="abono-item__result">= ${{ abono.comisionValor.toLocaleString('es-ES') }}</span>
-                    </div>
-                    <button type="button" class="btn-action btn-action--delete" title="Eliminar abono" (click)="deleteAbono(abono)">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="3 6 5 6 21 6"/>
-                        <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
-                      </svg>
-                    </button>
+                    @if (editingAbonoId() === abono.id) {
+                      <div class="abono-edit">
+                        <div class="abono-edit__fields">
+                          <div class="form-group">
+                            <label>Monto</label>
+                            <div class="input-bs">
+                              <span class="input-bs__prefix">$</span>
+                              <input type="number" [value]="editAbonoMonto()" (input)="editAbonoMonto.set(+$any($event.target).value)" min="0">
+                            </div>
+                          </div>
+                          <div class="form-group">
+                            <label>Fecha</label>
+                            <input type="date" [value]="editAbonoFecha()" (input)="editAbonoFecha.set($any($event.target).value)">
+                          </div>
+                          <div class="form-group">
+                            <label>Metodo</label>
+                            <select [value]="editAbonoMetodo()" (change)="editAbonoMetodo.set($any($event.target).value)">
+                              <option value="TC">Tarjeta de Credito</option>
+                              <option value="TD">Tarjeta de Debito</option>
+                              <option value="Efectivo">Efectivo</option>
+                              <option value="Plataformas">Plataformas</option>
+                              <option value="Addi">Addi</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="abono-edit__actions">
+                          <button type="button" class="btn-secondary btn-sm" (click)="cancelEditAbono()">Cancelar</button>
+                          <button type="button" class="btn-primary btn-sm" [class.disabled]="!editAbonoValid() || savingAbonoEdit()" (click)="saveEditAbono(abono)">
+                            {{ savingAbonoEdit() ? 'Guardando...' : 'Guardar' }}
+                          </button>
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="abono-item__top">
+                        <span class="abono-item__monto">${{ abono.monto.toLocaleString('es-ES') }}</span>
+                        <span class="abono-item__fecha">{{ abono.fecha }}</span>
+                        <span class="metodo-badge" [class]="getMetodoClass(abono.metodoPago)">{{ abono.metodoPago }}</span>
+                      </div>
+                      <div class="abono-item__bottom">
+                        <span class="abono-item__detail">Comisionable: ${{ (abono.valorComisionable || 0).toLocaleString('es-ES') }}</span>
+                        <span class="abono-item__calc">× {{ (abono.comisionPorcentaje * 100) }}%</span>
+                        <span class="abono-item__result">= ${{ abono.comisionValor.toLocaleString('es-ES') }}</span>
+                      </div>
+                      <div class="abono-item__actions">
+                        <button type="button" class="btn-action btn-action--edit" title="Editar abono" (click)="openEditAbono(abono)">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                          </svg>
+                        </button>
+                        <button type="button" class="btn-action btn-action--delete" title="Eliminar abono" (click)="deleteAbono(abono)">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"/>
+                            <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+                          </svg>
+                        </button>
+                      </div>
+                    }
                   </div>
                 }
               </div>
@@ -468,10 +485,6 @@
           <div class="detail-section">
             <h4 class="form-section__title">Venta y pago</h4>
             <div class="detail-grid">
-              <div class="detail-item">
-                <span class="detail-label">Categoria</span>
-                <span class="category-badge" [class]="getCategoryClass(venta.categoria)">{{ venta.categoria }}</span>
-              </div>
               <div class="detail-item">
                 <span class="detail-label">Metodo de pago</span>
                 <span class="metodo-badge" [class]="getMetodoClass(venta.metodoPago)">{{ venta.metodoPago }}</span>
@@ -586,22 +599,64 @@
               <div class="abonos-list">
                 @for (abono of viewingAbonos(); track abono.id) {
                   <div class="abono-item">
-                    <div class="abono-item__top">
-                      <span class="abono-item__monto">${{ abono.monto.toLocaleString('es-ES') }}</span>
-                      <span class="abono-item__fecha">{{ abono.fecha }}</span>
-                      <span class="metodo-badge" [class]="getMetodoClass(abono.metodoPago)">{{ abono.metodoPago }}</span>
-                    </div>
-                    <div class="abono-item__bottom">
-                      <span class="abono-item__detail">Comisionable: ${{ (abono.valorComisionable || 0).toLocaleString('es-ES') }}</span>
-                      <span class="abono-item__calc">× {{ (abono.comisionPorcentaje * 100) }}%</span>
-                      <span class="abono-item__result">= ${{ abono.comisionValor.toLocaleString('es-ES') }}</span>
-                    </div>
-                    <button class="btn-action btn-action--delete" title="Eliminar abono" (click)="deleteAbono(abono)">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="3 6 5 6 21 6"/>
-                        <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
-                      </svg>
-                    </button>
+                    @if (editingAbonoId() === abono.id) {
+                      <div class="abono-edit">
+                        <div class="abono-edit__fields">
+                          <div class="form-group">
+                            <label>Monto</label>
+                            <div class="input-bs">
+                              <span class="input-bs__prefix">$</span>
+                              <input type="number" [value]="editAbonoMonto()" (input)="editAbonoMonto.set(+$any($event.target).value)" min="0">
+                            </div>
+                          </div>
+                          <div class="form-group">
+                            <label>Fecha</label>
+                            <input type="date" [value]="editAbonoFecha()" (input)="editAbonoFecha.set($any($event.target).value)">
+                          </div>
+                          <div class="form-group">
+                            <label>Metodo</label>
+                            <select [value]="editAbonoMetodo()" (change)="editAbonoMetodo.set($any($event.target).value)">
+                              <option value="TC">Tarjeta de Credito</option>
+                              <option value="TD">Tarjeta de Debito</option>
+                              <option value="Efectivo">Efectivo</option>
+                              <option value="Plataformas">Plataformas</option>
+                              <option value="Addi">Addi</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="abono-edit__actions">
+                          <button type="button" class="btn-secondary btn-sm" (click)="cancelEditAbono()">Cancelar</button>
+                          <button type="button" class="btn-primary btn-sm" [class.disabled]="!editAbonoValid() || savingAbonoEdit()" (click)="saveEditAbono(abono)">
+                            {{ savingAbonoEdit() ? 'Guardando...' : 'Guardar' }}
+                          </button>
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="abono-item__top">
+                        <span class="abono-item__monto">${{ abono.monto.toLocaleString('es-ES') }}</span>
+                        <span class="abono-item__fecha">{{ abono.fecha }}</span>
+                        <span class="metodo-badge" [class]="getMetodoClass(abono.metodoPago)">{{ abono.metodoPago }}</span>
+                      </div>
+                      <div class="abono-item__bottom">
+                        <span class="abono-item__detail">Comisionable: ${{ (abono.valorComisionable || 0).toLocaleString('es-ES') }}</span>
+                        <span class="abono-item__calc">× {{ (abono.comisionPorcentaje * 100) }}%</span>
+                        <span class="abono-item__result">= ${{ abono.comisionValor.toLocaleString('es-ES') }}</span>
+                      </div>
+                      <div class="abono-item__actions">
+                        <button class="btn-action btn-action--edit" title="Editar abono" (click)="openEditAbono(abono)">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                          </svg>
+                        </button>
+                        <button class="btn-action btn-action--delete" title="Eliminar abono" (click)="deleteAbono(abono)">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"/>
+                            <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+                          </svg>
+                        </button>
+                      </div>
+                    }
                   </div>
                 }
               </div>
